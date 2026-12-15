@@ -28,7 +28,7 @@ jobs:
           fi
       - run: npm run typecheck
       - run: npm test
-      - run: npm publish --provenance
+      - run: npm publish --provenance --access public
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
       - run: gh release create "$GITHUB_REF_NAME" --title "Sato UI $GITHUB_REF_NAME" --generate-notes
