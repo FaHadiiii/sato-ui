@@ -1,0 +1,19 @@
+@import "../src/styles/styles.css";
+@import "tailwindcss";
+
+@source "../src";
+@source ".";
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background-color: var(--sato-canvas);
+  color: var(--sato-ink);
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}

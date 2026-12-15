@@ -1,0 +1,165 @@
+/*
+ * Sato UI — design tokens and Tailwind v4 theme mapping.
+ *
+ * Import this BEFORE `@import "tailwindcss"` in your app stylesheet:
+ *
+ *   @source "../node_modules/@sato/ui/dist/**\/*.{js,jsx,ts,tsx}";
+ *   @import "@sato/ui/styles";
+ *   @import "tailwindcss";
+ *
+ * Set `data-mode="light" | "dark"` on <html> (or any ancestor) to switch modes.
+ * Components only use semantic `sato-*` utilities — never raw palette colors.
+ */
+
+:root {
+  color-scheme: light;
+}
+
+[data-mode="light"] {
+  color-scheme: light;
+}
+
+[data-mode="dark"] {
+  color-scheme: dark;
+}
+
+:root,
+[data-theme="sato"] {
+  /* Surfaces */
+  --sato-canvas: light-dark(oklch(97.5% 0 0), oklch(10% 0 0));
+  --sato-base: light-dark(oklch(100% 0 0), oklch(15% 0 0));
+  --sato-elevated: light-dark(oklch(99% 0 0), oklch(18.5% 0 0));
+  --sato-recessed: light-dark(oklch(95.5% 0 0), oklch(12.5% 0 0));
+  --sato-tint: light-dark(oklch(96% 0 0), oklch(21% 0 0));
+  --sato-overlay: light-dark(oklch(98.5% 0 0), oklch(20% 0 0));
+  --sato-raised-top: color-mix(in oklch, var(--sato-elevated), var(--sato-ink) 16%);
+  --sato-raised-bottom: color-mix(in oklch, var(--sato-elevated), var(--sato-ink) 9%);
+
+  /* Ink */
+  --sato-ink: light-dark(oklch(21% 0 0), oklch(92% 0 0));
+  --sato-ink-strong: light-dark(oklch(14.5% 0 0), oklch(98% 0 0));
+  --sato-ink-subtle: light-dark(oklch(48% 0 0), oklch(70% 0 0));
+  --sato-ink-inactive: light-dark(oklch(80% 0 0), oklch(45% 0 0));
+  --sato-ink-placeholder: light-dark(oklch(66% 0 0), oklch(55% 0 0));
+  --sato-ink-inverse: light-dark(oklch(98% 0 0), oklch(12% 0 0));
+
+  /* Accent — neutral grey by default; override --sato-accent to theme */
+  --sato-accent: light-dark(oklch(45% 0 0), oklch(42% 0 0));
+  --sato-accent-hover: light-dark(oklch(38% 0 0), oklch(52% 0 0));
+  --sato-accent-ink: oklch(98.5% 0 0);
+  --sato-accent-tint: light-dark(oklch(90% 0 0), oklch(30% 0 0));
+
+  /* Status */
+  --sato-danger: light-dark(oklch(0.577 0.245 27.325), oklch(0.637 0.237 25.331));
+  --sato-danger-hover: light-dark(oklch(0.505 0.213 27.518), oklch(0.577 0.245 27.325));
+  --sato-danger-ink: oklch(100% 0 0);
+  --sato-danger-tint: light-dark(oklch(93.6% 0.032 17.7 / 0.55), oklch(42.9% 0.176 28.7 / 0.24));
+  --sato-success: light-dark(oklch(0.596 0.145 163.225), oklch(0.765 0.177 163.223));
+  --sato-success-tint: light-dark(oklch(96.2% 0.043 156.7 / 0.6), oklch(39.3% 0.096 152.3 / 0.22));
+  --sato-warning: light-dark(oklch(0.666 0.179 58.318), oklch(0.769 0.188 70.08));
+  --sato-warning-tint: light-dark(oklch(95.5% 0.09 94.6 / 0.35), oklch(40% 0.09 65 / 0.3));
+  --sato-info: light-dark(oklch(0.546 0.245 262.881), oklch(0.707 0.165 254.624));
+  --sato-info-tint: light-dark(oklch(93.2% 0.032 255.6 / 0.5), oklch(38% 0.145 265.5 / 0.24));
+
+  /* Additional badge categories */
+  --sato-badge-teal: light-dark(oklch(43% 0.08 190), oklch(77% 0.12 185));
+  --sato-badge-teal-tint: light-dark(oklch(94% 0.04 185), oklch(31% 0.055 190));
+  --sato-badge-purple: light-dark(oklch(47% 0.18 305), oklch(79% 0.13 305));
+  --sato-badge-purple-tint: light-dark(oklch(94% 0.04 305), oklch(32% 0.07 305));
+
+  /* Lines & focus */
+  --sato-line: light-dark(oklch(14.5% 0 0 / 0.12), oklch(34% 0 0));
+  --sato-hairline: light-dark(oklch(93.5% 0 0), oklch(26% 0 0));
+  --sato-focus: light-dark(oklch(55% 0 0), oklch(60% 0 0));
+
+  /* Radii */
+  --sato-radius-sm: 0.25rem;
+  --sato-radius-control: 0.375rem;
+  --sato-radius-card: 0.625rem;
+
+  /* Elevation */
+  --sato-shadow-color: light-dark(oklch(0% 0 0 / 0.08), oklch(0% 0 0 / 0.4));
+  --sato-shadow-card: 0 1px 2px var(--sato-shadow-color);
+}
+
+@theme inline {
+  --color-sato-canvas: var(--sato-canvas);
+  --color-sato-base: var(--sato-base);
+  --color-sato-elevated: var(--sato-elevated);
+  --color-sato-recessed: var(--sato-recessed);
+  --color-sato-tint: var(--sato-tint);
+  --color-sato-overlay: var(--sato-overlay);
+
+  --color-sato-ink: var(--sato-ink);
+  --color-sato-ink-strong: var(--sato-ink-strong);
+  --color-sato-ink-subtle: var(--sato-ink-subtle);
+  --color-sato-ink-inactive: var(--sato-ink-inactive);
+  --color-sato-ink-placeholder: var(--sato-ink-placeholder);
+  --color-sato-ink-inverse: var(--sato-ink-inverse);
+
+  --color-sato-accent: var(--sato-accent);
+  --color-sato-accent-hover: var(--sato-accent-hover);
+  --color-sato-accent-ink: var(--sato-accent-ink);
+  --color-sato-accent-tint: var(--sato-accent-tint);
+
+  --color-sato-danger: var(--sato-danger);
+  --color-sato-danger-hover: var(--sato-danger-hover);
+  --color-sato-danger-ink: var(--sato-danger-ink);
+  --color-sato-danger-tint: var(--sato-danger-tint);
+  --color-sato-success: var(--sato-success);
+  --color-sato-success-tint: var(--sato-success-tint);
+  --color-sato-warning: var(--sato-warning);
+  --color-sato-warning-tint: var(--sato-warning-tint);
+  --color-sato-info: var(--sato-info);
+  --color-sato-info-tint: var(--sato-info-tint);
+  --color-sato-badge-teal: var(--sato-badge-teal);
+  --color-sato-badge-teal-tint: var(--sato-badge-teal-tint);
+  --color-sato-badge-purple: var(--sato-badge-purple);
+  --color-sato-badge-purple-tint: var(--sato-badge-purple-tint);
+
+  --color-sato-line: var(--sato-line);
+  --color-sato-hairline: var(--sato-hairline);
+  --color-sato-focus: var(--sato-focus);
+
+  --radius-sato-sm: var(--sato-radius-sm);
+  --radius-sato-control: var(--sato-radius-control);
+  --radius-sato-card: var(--sato-radius-card);
+
+  --shadow-sato-card: var(--sato-shadow-card);
+}
+
+/* Align the guide and elbow on a shared dot at the start of the bend. */
+.sato-sidebar-tree > li::before,
+.sato-sidebar-tree > li::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  inset-inline-start: -1rem;
+  color: var(--sato-line);
+}
+
+.sato-sidebar-tree > li::before {
+  top: 0;
+  bottom: -3px;
+  width: 4px;
+  background: radial-gradient(circle at 2px 1.5px, currentColor 0.75px, transparent 1px) 0 0 / 4px 5px repeat-y;
+}
+
+.sato-sidebar-tree > li:last-child::before {
+  bottom: auto;
+  height: calc(50% - 8px);
+}
+
+.sato-sidebar-tree > li::after {
+  top: calc(50% - 10px);
+  width: 16px;
+  height: 12px;
+  background:
+    radial-gradient(circle at 3.5px 5px, currentColor 0.75px, transparent 1px),
+    radial-gradient(circle at 7.5px 8.5px, currentColor 0.75px, transparent 1px),
+    radial-gradient(circle at 12.5px 10px, currentColor 0.75px, transparent 1px);
+}
+
+.sato-sidebar-tree > li:dir(rtl)::after {
+  transform: scaleX(-1);
+}
