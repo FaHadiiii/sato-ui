@@ -18,6 +18,8 @@ export default defineConfig({
         "clsx",
         "tailwind-merge",
         "class-variance-authority",
+        "@remixicon/react",
+        /^@tiptap\//,
         /^@base-ui\/react(\/.*)?$/,
       ],
     },

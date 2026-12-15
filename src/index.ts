@@ -1,3 +1,4 @@
+export * from "./components/avatar";
 export { Badge, badgeVariants, type BadgeAppearance, type BadgeProps, type BadgeVariant } from "./components/badge";
 export { Button, buttonVariants, type ButtonProps } from "./components/button";
 export { Checkbox, type CheckboxProps } from "./components/checkbox";
@@ -9,7 +10,7 @@ export {
 export { Field, type FieldProps } from "./components/field";
 export { Input, inputClassName, type InputProps } from "./components/input";
 export { InputArea, type InputAreaProps } from "./components/input-area";
-export { InputGroup, type InputGroupProps } from "./components/input-group";
+export { InputGroup, InputGroupTrigger, type InputGroupProps, type InputGroupTriggerProps } from "./components/input-group";
 export {
   PasswordInput,
   type PasswordInputProps,
@@ -39,6 +40,7 @@ export * from "./components/link";
 export * from "./components/button-group";
 export * from "./components/dialog";
 export * from "./components/layer-dialog";
+export * from "./components/sheet";
 export * from "./components/popover";
 export * from "./components/tooltip";
 export * from "./components/dropdown-menu";
@@ -58,4 +60,7 @@ export * from "./components/slider";
 export * from "./components/date-picker";
 export * from "./components/sidebar";
 export * from "./components/card";
+export * from "./components/chart";
 export * from "./components/table";
+export * from "./components/kbd";
+export * from "./components/wysiwyg-editor";

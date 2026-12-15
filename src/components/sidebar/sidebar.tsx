@@ -61,10 +61,10 @@ export const Sidebar = React.forwardRef<HTMLElement, SidebarProps>(function Side
       )}
       {...props}
     >
-      {header != null && <div className="shrink-0 border-b border-sato-line px-4 py-3 group-data-[state=collapsed]/sidebar:px-1">{header}</div>}
-      <div id={contentId} className="flex min-h-0 flex-1 flex-col gap-2 overflow-x-hidden overflow-y-auto p-2">{children}</div>
+      {header != null && <div data-slot="sidebar-header" className="shrink-0 border-b border-sato-line px-4 py-3 group-data-[state=collapsed]/sidebar:px-1">{header}</div>}
+      <div id={contentId} data-slot="sidebar-content" className="flex min-h-0 flex-1 flex-col gap-2 overflow-x-hidden overflow-y-auto p-2">{children}</div>
       {(footer != null || collapsible) && (
-        <div className="shrink-0 border-t border-sato-line p-2">
+        <div data-slot="sidebar-footer" className="shrink-0 border-t border-sato-line p-2">
           {footer}
           {collapsible && (
             <Button variant="ghost" size="icon" aria-controls={contentId} aria-expanded={state !== "collapsed"}
@@ -120,6 +120,7 @@ export const SidebarItem = React.forwardRef<HTMLAnchorElement, SidebarItemProps>
 
 export interface SidebarGroupProps extends React.ComponentPropsWithoutRef<"div"> {
   label?: React.ReactNode;
+  icon?: React.ReactNode;
   collapsible?: boolean;
   defaultOpen?: boolean;
   open?: boolean;
@@ -127,7 +128,7 @@ export interface SidebarGroupProps extends React.ComponentPropsWithoutRef<"div">
 }
 
 export const SidebarGroup = React.forwardRef<HTMLDivElement, SidebarGroupProps>(function SidebarGroup(
-  { label, collapsible, defaultOpen = true, open, onOpenChange, children, className, ...props }, ref,
+  { label, icon, collapsible, defaultOpen = true, open, onOpenChange, children, className, ...props }, ref,
 ) {
   const labelId = React.useId();
   const headingClass = "px-2 py-1 text-xs font-medium text-sato-ink-subtle";
@@ -135,8 +136,12 @@ export const SidebarGroup = React.forwardRef<HTMLDivElement, SidebarGroupProps>(
     return (
       <Collapsible.Root ref={ref} defaultOpen={defaultOpen} open={open} onOpenChange={onOpenChange} className={className} {...props}>
         <Collapsible.Trigger className={cn(sidebarItemVariants(), "group/branch w-full group-data-[state=collapsed]/sidebar:justify-center group-data-[state=collapsed]/sidebar:px-0")}>
-          <RiFolder3Line aria-hidden="true" className="group-data-[panel-open]/branch:hidden" />
-          <RiFolderOpenLine aria-hidden="true" className="hidden group-data-[panel-open]/branch:block" />
+          {icon != null ? <span aria-hidden="true" className="flex shrink-0">{icon}</span> : (
+            <>
+              <RiFolder3Line aria-hidden="true" className="group-data-[panel-open]/branch:hidden" />
+              <RiFolderOpenLine aria-hidden="true" className="hidden group-data-[panel-open]/branch:block" />
+            </>
+          )}
           <span className="flex-1 truncate group-data-[state=collapsed]/sidebar:sr-only">{label}</span>
           <RiArrowRightSLine aria-hidden="true" className="motion-safe:transition-transform group-data-[panel-open]/branch:rotate-90 group-data-[state=collapsed]/sidebar:hidden" />
         </Collapsible.Trigger>

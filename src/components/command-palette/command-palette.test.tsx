@@ -29,7 +29,10 @@ it("shows grouped results and keyboard hints, then restores focus on Escape", as
   const trigger = screen.getByRole("button", { name: "Commands" });
   await user.click(trigger);
   expect(screen.getByRole("group", { name: "Projects" })).toBeInTheDocument();
+  expect(screen.getByRole("dialog")).toHaveClass("bg-sato-layer-shell");
+  expect(screen.getByRole("group", { name: "Projects" }).closest(".bg-sato-layer-panel")).not.toBeNull();
   expect(screen.getByText("Navigate")).toBeVisible();
+  expect(screen.getByText("Navigate").closest(".bg-sato-layer-panel")).not.toBeNull();
   await user.keyboard("configure");
   expect(screen.getByRole("option", { name: "Open settings" })).toBeInTheDocument();
   expect(screen.queryByRole("group", { name: "Projects" })).not.toBeInTheDocument();

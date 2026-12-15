@@ -20,6 +20,8 @@ export const tokenGroups: TokenGroup[] = [
       { cssVar: "--sato-elevated", utility: "bg-sato-elevated", usage: "Raised surfaces and cards" },
       { cssVar: "--sato-recessed", utility: "bg-sato-recessed", usage: "Inset or recessed areas" },
       { cssVar: "--sato-tint", utility: "bg-sato-tint", usage: "Subtle hover and fill tint" },
+      { cssVar: "--sato-layer-shell", utility: "bg-sato-layer-shell", usage: "Outer frame and headers on layered surfaces" },
+      { cssVar: "--sato-layer-panel", utility: "bg-sato-layer-panel", usage: "Inner panels on cards and tables" },
       { cssVar: "--sato-overlay", utility: "bg-sato-overlay", usage: "Floating overlays and popovers" },
     ],
   },

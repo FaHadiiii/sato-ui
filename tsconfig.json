@@ -14,5 +14,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["src", "playground", "vite.config.ts", "vitest.setup.ts"]
+  "include": ["src", "playground", "vite.config.ts", "vite.playground.config.ts", "vitest.setup.ts"]
 }

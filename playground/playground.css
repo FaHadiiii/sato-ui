@@ -17,3 +17,78 @@ body {
   font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   -webkit-font-smoothing: antialiased;
 }
+
+@property --sidebar-fade-top {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --sidebar-fade-bottom {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes sidebar-fade-top {
+  from { --sidebar-fade-top: 0px; }
+  to { --sidebar-fade-top: 12px; }
+}
+
+@keyframes sidebar-fade-bottom {
+  from { --sidebar-fade-bottom: 12px; }
+  to { --sidebar-fade-bottom: 0px; }
+}
+
+@supports (animation-timeline: scroll()) {
+  .playground-sidebar > [data-slot="sidebar-content"] {
+    mask-image: linear-gradient(
+      to bottom,
+      transparent,
+      black var(--sidebar-fade-top),
+      black calc(100% - var(--sidebar-fade-bottom)),
+      transparent
+    );
+    animation: sidebar-fade-top linear both, sidebar-fade-bottom linear both;
+    animation-timeline: scroll(self block);
+    animation-range: 0px 12px, calc(100% - 12px) 100%;
+  }
+}
+
+/* Draw the top edge only above occupied cells, including short first rows. */
+.preview-grid > :first-child {
+  border-block-start-width: 2px;
+}
+
+@variant md {
+  .preview-grid-multi > :nth-child(2) {
+    border-block-start-width: 2px;
+  }
+
+  @variant max-xl {
+    .preview-grid-multi > :only-child {
+      border-start-end-radius: var(--sato-radius-card);
+    }
+
+    .preview-grid-multi > :last-child:nth-child(odd),
+    .preview-grid-multi > :nth-child(even):nth-last-child(2) {
+      border-end-end-radius: var(--sato-radius-card);
+    }
+  }
+}
+
+@variant xl {
+  .preview-grid-multi > :nth-child(3) {
+    border-block-start-width: 2px;
+  }
+
+  .preview-grid-multi > :last-child:nth-child(-n + 2) {
+    border-start-end-radius: var(--sato-radius-card);
+  }
+
+  .preview-grid-multi > :last-child:not(:nth-child(3n)),
+  .preview-grid-multi > :nth-child(3n):nth-last-child(2),
+  .preview-grid-multi > :nth-child(3n):nth-last-child(3) {
+    border-end-end-radius: var(--sato-radius-card);
+  }
+}

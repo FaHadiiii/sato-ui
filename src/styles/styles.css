@@ -3,8 +3,8 @@
  *
  * Import this BEFORE `@import "tailwindcss"` in your app stylesheet:
  *
- *   @source "../node_modules/@sato/ui/dist/**\/*.{js,jsx,ts,tsx}";
- *   @import "@sato/ui/styles";
+ *   @source "../node_modules/sato-ui/dist/**\/*.{js,jsx,ts,tsx}";
+ *   @import "sato-ui/styles";
  *   @import "tailwindcss";
  *
  * Set `data-mode="light" | "dark"` on <html> (or any ancestor) to switch modes.
@@ -26,14 +26,28 @@
 :root,
 [data-theme="sato"] {
   /* Surfaces */
-  --sato-canvas: light-dark(oklch(97.5% 0 0), oklch(10% 0 0));
+  --sato-canvas: light-dark(oklch(97.5% 0 0), #161616);
   --sato-base: light-dark(oklch(100% 0 0), oklch(15% 0 0));
   --sato-elevated: light-dark(oklch(99% 0 0), oklch(18.5% 0 0));
   --sato-recessed: light-dark(oklch(95.5% 0 0), oklch(12.5% 0 0));
   --sato-tint: light-dark(oklch(96% 0 0), oklch(21% 0 0));
+  --sato-layer-shell: light-dark(var(--sato-tint), #242424);
+  --sato-layer-panel: light-dark(var(--sato-base), #181818);
   --sato-overlay: light-dark(oklch(98.5% 0 0), oklch(20% 0 0));
   --sato-raised-top: color-mix(in oklch, var(--sato-elevated), var(--sato-ink) 16%);
   --sato-raised-bottom: color-mix(in oklch, var(--sato-elevated), var(--sato-ink) 9%);
+
+  /* Chart palette */
+  --sato-chart-track: light-dark(oklch(91% 0 0), oklch(31% 0 0));
+  --sato-chart-1: light-dark(oklch(66% 0.15 75), oklch(85% 0.14 86));
+  --sato-chart-highlight-mix: 22%;
+  --sato-chart-highlight: color-mix(in oklch, var(--sato-chart-1), white var(--sato-chart-highlight-mix));
+  --sato-chart-bar-gap: 0.25rem;
+  --sato-chart-2: light-dark(oklch(54% 0.13 190), oklch(72% 0.13 187));
+  --sato-chart-3: light-dark(oklch(53% 0.17 260), oklch(72% 0.15 260));
+  --sato-chart-4: light-dark(oklch(56% 0.16 323), oklch(74% 0.13 323));
+  --sato-chart-5: light-dark(oklch(57% 0.18 30), oklch(71% 0.16 32));
+  --sato-chart-6: light-dark(oklch(55% 0.11 137), oklch(73% 0.13 137));
 
   /* Ink */
   --sato-ink: light-dark(oklch(21% 0 0), oklch(92% 0 0));
@@ -48,6 +62,8 @@
   --sato-accent-hover: light-dark(oklch(38% 0 0), oklch(52% 0 0));
   --sato-accent-ink: oklch(98.5% 0 0);
   --sato-accent-tint: light-dark(oklch(90% 0 0), oklch(30% 0 0));
+
+  --sato-brand-red: #f04848;
 
   /* Status */
   --sato-danger: light-dark(oklch(0.577 0.245 27.325), oklch(0.637 0.237 25.331));
@@ -88,6 +104,8 @@
   --color-sato-elevated: var(--sato-elevated);
   --color-sato-recessed: var(--sato-recessed);
   --color-sato-tint: var(--sato-tint);
+  --color-sato-layer-shell: var(--sato-layer-shell);
+  --color-sato-layer-panel: var(--sato-layer-panel);
   --color-sato-overlay: var(--sato-overlay);
 
   --color-sato-ink: var(--sato-ink);
@@ -162,4 +180,124 @@
 
 .sato-sidebar-tree > li:dir(rtl)::after {
   transform: scaleX(-1);
+}
+
+.sato-toc-track {
+  --sato-toc-row-padding: 0.375rem;
+}
+
+.sato-toc-link {
+  padding-block: var(--sato-toc-row-padding);
+}
+
+.sato-toc-list .sato-toc-list {
+  margin-inline-start: 0.625rem;
+}
+
+.sato-toc-marker {
+  visibility: hidden;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sato-toc-marker {
+    transition: stroke-dasharray 180ms ease-out;
+  }
+}
+
+.sato-layer-table > tbody > tr > :is(td, th) {
+  border-block-end: 1px solid var(--sato-hairline);
+}
+
+.sato-layer-table > tbody > tr > :is(td, th):first-child {
+  border-inline-start: 1px solid var(--sato-line);
+}
+
+.sato-layer-table > tbody > tr > :is(td, th):last-child {
+  border-inline-end: 1px solid var(--sato-line);
+}
+
+.sato-layer-table > tbody > tr:first-child > :is(td, th) {
+  border-block-start: 1px solid var(--sato-line);
+}
+
+.sato-layer-table > tbody > tr:last-child > :is(td, th) {
+  border-block-end-color: var(--sato-line);
+}
+
+.sato-layer-table > tbody > tr:first-child > :first-child {
+  border-start-start-radius: var(--sato-radius-control);
+}
+
+.sato-layer-table > tbody > tr:first-child > :last-child {
+  border-start-end-radius: var(--sato-radius-control);
+}
+
+.sato-layer-table > tbody > tr:last-child > :first-child {
+  border-end-start-radius: var(--sato-radius-control);
+}
+
+.sato-layer-table > tbody > tr:last-child > :last-child {
+  border-end-end-radius: var(--sato-radius-control);
+}
+
+.sato-wysiwyg-prose {
+  overflow-wrap: anywhere;
+}
+
+.sato-wysiwyg-prose > * + * {
+  margin-block-start: 0.625rem;
+}
+
+.sato-wysiwyg-prose :is(h2, h3) {
+  color: var(--sato-ink-strong);
+  font-weight: 600;
+}
+
+.sato-wysiwyg-prose h2 {
+  font-size: 1.25em;
+}
+
+.sato-wysiwyg-prose h3 {
+  font-size: 1.125em;
+}
+
+.sato-wysiwyg-prose :is(ul, ol) {
+  padding-inline-start: 1.5rem;
+}
+
+.sato-wysiwyg-prose ul {
+  list-style-type: disc;
+}
+
+.sato-wysiwyg-prose ol {
+  list-style-type: decimal;
+}
+
+.sato-wysiwyg-prose blockquote {
+  border-inline-start: 2px solid var(--sato-line);
+  padding-inline-start: 0.75rem;
+  color: var(--sato-ink-subtle);
+}
+
+.sato-wysiwyg-prose :is(pre, code) {
+  border-radius: var(--sato-radius-sm);
+  background: var(--sato-tint);
+}
+
+.sato-wysiwyg-prose code {
+  padding: 0.125rem 0.25rem;
+}
+
+.sato-wysiwyg-prose pre {
+  overflow-x: auto;
+  padding: 0.75rem;
+}
+
+.sato-wysiwyg-prose pre code {
+  padding: 0;
+  background: transparent;
+}
+
+.sato-wysiwyg-prose hr {
+  border-color: var(--sato-line);
 }

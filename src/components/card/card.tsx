@@ -1,14 +1,15 @@
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "../../lib/cn";
+import { layerPanelClassName, layerShellClassName } from "../../lib/layer";
 
-export const cardVariants = cva("min-w-0 rounded-sato-card border text-sm text-sato-ink", {
+export const cardVariants = cva("min-w-0 text-sm text-sato-ink", {
   variants: {
     variant: {
-      layered: "border-sato-line bg-sato-tint p-1",
-      outline: "border-sato-line bg-sato-base",
-      elevated: "border-sato-line bg-sato-elevated shadow-sato-card",
-      recessed: "border-transparent bg-sato-recessed",
+      layered: layerShellClassName,
+      outline: "rounded-sato-card border border-sato-line bg-sato-base",
+      elevated: "rounded-sato-card border border-sato-line bg-sato-elevated shadow-sato-card",
+      recessed: "rounded-sato-card border border-transparent bg-sato-recessed",
     },
   },
   defaultVariants: { variant: "layered" },
@@ -37,7 +38,7 @@ export const Card = React.forwardRef<HTMLElement, CardProps>(function Card(
           {actions != null && <div className="shrink-0">{actions}</div>}
         </header>
       )}
-      <div className={cn("min-w-0", layered && "rounded-sato-control border border-sato-line bg-sato-base shadow-sato-card")}>
+      <div className={cn("min-w-0", layered && layerPanelClassName)}>
         {children != null && <div className="p-4">{children}</div>}
         {footer != null && <footer className="border-t border-sato-line px-4 py-3">{footer}</footer>}
       </div>

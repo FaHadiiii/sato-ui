@@ -2,8 +2,9 @@ import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "../../lib/cn";
 import { CopyAction, type CopyLabels } from "../../lib/copy-action";
+import { layerPanelClassName, layerShellClassName } from "../../lib/layer";
 
-export const codeHighlightedVariants = cva("min-w-0 max-w-full rounded-sato-card border border-sato-line bg-sato-recessed text-sato-ink", {
+export const codeHighlightedVariants = cva([layerShellClassName, "min-w-0 max-w-full text-sato-ink"], {
   variants: { density: { compact: "text-xs", comfortable: "text-sm" } },
   defaultVariants: { density: "comfortable" },
 });
@@ -44,8 +45,8 @@ export const CodeHighlighted = React.forwardRef<HTMLDivElement, CodeHighlightedP
 ) {
   return (
     <div ref={ref} className={cn(codeHighlightedVariants({ density }), className)} {...props}>
-      {copyable && <div className="flex justify-end border-b border-sato-line px-1"><CopyAction text={code} labels={copyLabels} /></div>}
-      <div className="overflow-auto p-3">
+      {copyable && <div className="flex justify-end px-1"><CopyAction text={code} labels={copyLabels} /></div>}
+      <div className={cn(layerPanelClassName, "min-w-0 overflow-auto p-3")}>
         <div className="flex gap-3">
           {showLineNumbers && (
             <pre aria-hidden="true" className="select-none text-end text-sato-ink-subtle">

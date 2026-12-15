@@ -15,7 +15,7 @@ export const buttonVariants = cva(
   {
     variants: {
       variant: {
-        primary: "rounded-sato-card bg-sato-elevated text-sato-ink-strong ring-1 ring-sato-line",
+        primary: "bg-sato-elevated text-sato-ink-strong ring-1 ring-sato-line",
         secondary: "bg-sato-base text-sato-ink ring-1 ring-sato-line hover:bg-sato-tint",
         ghost: "text-sato-ink shadow-none hover:bg-sato-tint",
         danger: "bg-sato-danger text-sato-danger-ink ring-1 ring-(--sato-button-ring)",

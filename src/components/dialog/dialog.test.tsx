@@ -9,7 +9,10 @@ it("opens, closes on Escape, and restores trigger focus", async () => {
   render(<Dialog title="Edit project" trigger={<Button>Open</Button>}>Settings</Dialog>);
   const trigger = screen.getByRole("button", { name: "Open" });
   await user.click(trigger);
-  expect(await screen.findByRole("dialog", { name: "Edit project" })).toHaveTextContent("Settings");
+  const dialog = await screen.findByRole("dialog", { name: "Edit project" });
+  expect(dialog).toHaveTextContent("Settings");
+  expect(dialog).toHaveClass("bg-sato-layer-shell");
+  expect(screen.getByText("Settings")).toHaveClass("bg-sato-layer-panel");
   await user.keyboard("{Escape}");
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(trigger).toHaveFocus();

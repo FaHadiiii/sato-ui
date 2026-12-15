@@ -1,4 +1,8 @@
 node_modules
 dist
+dist-playground
 *.tsbuildinfo
 .DS_Store
+
+.commandcode/
+sato-ui-*.tgz

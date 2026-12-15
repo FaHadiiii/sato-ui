@@ -2,11 +2,11 @@ import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "../../lib/cn";
 
-export const linkVariants = cva("rounded-sato-sm text-sm underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-sato-focus", {
+export const linkVariants = cva("rounded-sato-sm text-sm underline-offset-4 outline-none hover:text-sato-ink-strong hover:no-underline focus-visible:ring-2 focus-visible:ring-sato-focus", {
   variants: {
     variant: {
-      default: "text-sato-ink underline hover:text-sato-ink-strong",
-      subtle: "text-sato-ink-subtle hover:text-sato-ink hover:underline"
+      default: "text-sato-ink underline",
+      subtle: "text-sato-ink-subtle"
     },
   },
   defaultVariants: {

@@ -1,12 +1,14 @@
-export interface ComponentDoc {
-  name: string;
+import { RiCursorLine, RiInputField, RiLayoutGridLine, RiStackLine, RiNotification3Line, RiCompass3Line, RiBarChartBoxLine } from "@remixicon/react";
+
+export interface ComponentDoc<Name extends string = string> {
+  name: Name;
   exports: string;
   description: string;
   example: string;
   props: readonly (readonly [name: string, usage: string])[];
 }
 
-function doc(name: string, exports: string, description: string, example: string, params: string): ComponentDoc {
+function doc<Name extends string>(name: Name, exports: string, description: string, example: string, params: string): ComponentDoc<Name> {
   return {
     name, exports, description, example,
     props: params.split("\n").map((line) => {
@@ -38,6 +40,7 @@ header / footer: Optional content pinned above and below the scrollable list.
 children: Links and groups in the navigation region.
 aria-label: Names the navigation landmark.
 SidebarGroup.label: Visible group heading.
+SidebarGroup.icon: Optional decorative icon for a collapsible group. Defaults to a folder.
 SidebarGroup.collapsible / defaultOpen: Enable a disclosure, initially open by default.
 SidebarGroup.open / onOpenChange: Control a branch independently.
 SidebarTree.children: List items under a branch. Can contain links or another collapsible group.
@@ -47,7 +50,7 @@ SidebarItem.icon: Optional decorative leading icon.`);
 
 export const componentGroups = [
   {
-    name: "Actions", description: "Buttons and action triggers.", components: [
+    name: "Actions", Icon: RiCursorLine, description: "Buttons and copy controls.", components: [
       doc("Button", "Button", "Use a button for an action. Use its render prop to compose another interactive element when needed.", '<Button onClick={save}>Save</Button>',
         `variant: primary (default), secondary, ghost, or danger.
 size: sm, md (default), lg, or icon.
@@ -62,15 +65,27 @@ variant: Uses the same variants as Button.`),
         `orientation: horizontal (default) or vertical.
 aria-label: Describes the relationship between the controls.
 children: Direct button controls and compatible menu triggers; each keeps its own keyboard behavior.`),
+      doc("Clipboard Text", "ClipboardText", "Show a readonly value in a field with a separate copy button.", '<ClipboardText text="project_0187" inputLabel="Project ID" />',
+        `text: Displayed and copied value.
+inputLabel: Accessible name of the readonly field.
+labels / disabled / size: Copy action labels, availability, and size.`),
+      doc("Inline Copy Text", "InlineCopyText", "Offer inline copying for identifiers or short snippets.", '<InlineCopyText>node-42</InlineCopyText>',
+        `children: Plain string to display and copy.
+labels: Override the copy action and status announcements.
+disabled / size: Availability and size.`),
     ],
   },
   {
-    name: "Inputs", description: "Text fields, selection controls, and toggles.", components: [
+    name: "Inputs", Icon: RiInputField, description: "Fields, text entry, and selection controls.", components: [
       doc("Field", "Field, Input", "Connect a label, description, and error to one Sato control. The control receives its ID and accessibility attributes through Field context.", '<Field label="Project name" description="Shown to your team." error="Enter a name."><Input name="project" /></Field>',
         `label: Visible text associated with the control.
 description / error: Supporting copy and validation feedback.
 htmlFor: Optional explicit control ID.
 children: One field-aware control, such as Input, Select, or Slider.`),
+      doc("Label", "Label, Input", "Associate text with an input using matching IDs.", '<><Label htmlFor="email">Email</Label><Input id="email" /></>',
+        `htmlFor: ID of the labeled control.
+children: Visible label content.
+className: Add layout or typography overrides.`),
       doc("Input", "Input, Field", "Use for single-line text. Field associates a label, description, and error with the input.", '<Field label="Email"><Input type="email" name="email" /></Field>',
         `type: Native input type, default text.
 value / defaultValue: Controlled or initial value.
@@ -80,7 +95,18 @@ name / required / disabled: Native form and validation options.`),
         `rows: Initial number of visible lines, default 3.
 value / defaultValue: Controlled or initial text.
 onChange / name / disabled: Native textarea props.`),
-      doc("Input Group", "InputGroup, Field", "Attach contextual icons or text to a single-line input.", '<InputGroup leading="@" aria-label="Username" name="username" />',
+      doc("WYSIWYG Editor", "WysiwygEditor", "Edit formatted text with a keyboard-accessible toolbar and save the result as HTML.",
+        `<WysiwygEditor aria-label="Project notes" name="notes"
+  defaultValue="<p>Draft your <strong>project notes</strong> here.</p>"
+  placeholder="Write your project notes…" />`,
+        `value / defaultValue: Controlled or initial HTML content. The editor keeps formatting supported by its schema.
+onValueChange: Receives the updated HTML as the document changes.
+name / form: Submit the current HTML through a hidden field, optionally associated with an external form.
+readOnly / disabled: Display content without editing. A disabled editor is skipped on form submission.
+placeholder: Hint shown when an editable document is empty.
+aria-label / aria-labelledby: Accessible name. A surrounding Field can supply its label.
+children: Compose WysiwygToolbar, WysiwygToolbarButton, WysiwygToolbarSeparator, and WysiwygContent to replace the default layout.`),
+      doc("Input Group", "InputGroup, InputGroupTrigger, Field", "Attach contextual icons or text to a single-line input or a search trigger.", '<InputGroup leading="@" aria-label="Username" name="username" />',
         `leading / trailing: Content beside the input.
 value / defaultValue / onChange: Native input value props.
 className: Styles the group wrapper.`),
@@ -97,6 +123,11 @@ disabled / indeterminate / name: Availability, mixed state, and form name.`),
         `RadioGroup.value / defaultValue: Selected or initial choice.
 RadioGroup.onValueChange: Reports the new choice.
 Radio.value / label / disabled: Choice identity, displayed label, and availability.`),
+      doc("Switch", "Switch", "Use for a setting that takes effect immediately.", '<Switch aria-label="Notifications" defaultChecked />',
+        `size: sm, md (default), or lg.
+checked / defaultChecked: Controlled or initial state.
+onCheckedChange: Receives the next state and event details.
+disabled / name: Availability and form name.`),
       doc("Select", "Select, Field", "Use for a fixed list when users select one option.", '<Field label="Region"><Select options={[{ value: "auto", label: "Auto" }]} placeholder="Choose a region" /></Field>',
         `options: Array of value, label, and optional disabled.
 value / defaultValue: Selected option value or null.
@@ -107,11 +138,6 @@ placeholder / disabled / name: Empty prompt, availability, and form name.`),
 value / defaultValue: Selected option value or null.
 onValueChange: Receives the selected value or null.
 placeholder / emptyMessage / disabled: Search prompt, empty feedback, and availability.`),
-      doc("Switch", "Switch", "Use for a setting that takes effect immediately.", '<Switch aria-label="Notifications" defaultChecked />',
-        `size: sm, md (default), or lg.
-checked / defaultChecked: Controlled or initial state.
-onCheckedChange: Receives the next state and event details.
-disabled / name: Availability and form name.`),
       doc("Autocomplete", "Autocomplete, Field", "Suggest matching values while still accepting text outside the suggestions.", '<Field label="City"><Autocomplete options={[{ value: "kl", label: "Kuala Lumpur" }]} /></Field>',
         `options: Array of value, label, and optional disabled.
 value / defaultValue / onValueChange: Control or listen to the input text.
@@ -135,40 +161,89 @@ maxTags: Maximum number of tags.
 removeLabel: Accessible label factory for each remove control.
 name: Submits one entry per committed tag.
 disabled / readOnly / required: Input availability and validation.`),
-      doc("Label", "Label, Input", "Associate text with an input using matching IDs.", '<><Label htmlFor="email">Email</Label><Input id="email" /></>',
-        `htmlFor: ID of the labeled control.
-children: Visible label content.
-className: Add layout or typography overrides.`),
     ],
   },
   {
-    name: "Navigation & display", description: "Tabs and status labels.", components: [
+    name: "Navigation", Icon: RiCompass3Line, description: "Move between views, pages, and sections.", components: [
+      doc("Link", "Link", "Use a link for destinations and references.", '<Link href="/docs">Read the docs</Link>',
+        `href: Navigation target.
+variant: default (underlined) or subtle.
+target / rel / aria-current: Native anchor options.`),
       doc("Tabs", "Tabs", "Offer a small list of peer views. Use the value callback to switch the associated content.", '<Tabs aria-label="Language" tabs={[{ value: "python", label: "Python" }, { value: "curl", label: "cURL" }]} />',
         `tabs: Array of value, label, optional disabled and className.
 value / defaultValue / onValueChange: Controlled or initial active value and updates.
 variant / size: segmented or underline; sm or md.
 activateOnFocus: Select the focused tab while arrowing through the tab list.
 listClassName / indicatorClassName: Style the list and its selection indicator.`),
-      doc("Badge", "Badge", "Show short status or category labels. Use the outlined dot appearance for low-emphasis status.", '<Badge variant="success" appearance="dot">Healthy</Badge>',
-        `variant: Primary, secondary, semantic status, outline, beta, and color variants. Use lowercase API values.
-appearance: filled (default) or dot. Dots are available for success, warning, error, and neutral.
-icon: Optional leading React element or component for filled badges.
-tone: Supported for legacy badge compositions.`),
+      doc("Breadcrumbs", "Breadcrumbs", "Show the path back to parent pages.", '<Breadcrumbs items={[{ label: "Projects", href: "/projects" }, { label: "Settings" }]} />',
+        `items: Ordered label and optional href pairs. The final item is the current page.
+aria-label: Override the navigation landmark name.`),
+      doc("Pagination", "Pagination", "Move through a known number of pages. Keep the current page in application state.", '<Pagination page={page} pageCount={12} onPageChange={setPage} />',
+        `page / pageCount: Current one-based page and total pages.
+onPageChange: Receives the requested page.
+labels: Override previous, next, or individual page labels.`),
+      sidebarDoc,
+      doc("Table of Contents", "TableOfContents", "Link to headings within the current document. Set activeId from the current section if available.", '<TableOfContents activeId="setup" items={[{ id: "setup", label: "Setup" }]} />',
+        `items: Heading id, label, optional custom href, and nested children.
+activeId: Marks the current location.
+aria-label: Override the navigation landmark name.`),
     ],
   },
   {
-    name: "Overlays", description: "Floating menus, contextual help, and modal tasks.", components: [
-      doc("Dialog", "Dialog, DialogClose, Button", "Use a modal for a focused task with a named heading.", '<Dialog title="Settings" trigger={<Button>Open</Button>}>Change your settings.</Dialog>',
+    name: "Overlays", Icon: RiStackLine, description: "Floating menus, contextual help, and modal tasks.", components: [
+      doc("Dialog", "Dialog, DialogClose, Button, Field, Input", "Use a modal for a focused task with a named heading.",
+        `<Dialog
+  title="Publish project"
+  description="Make this release available to your team."
+  open={open}
+  onOpenChange={setOpen}
+  trigger={<Button variant="secondary">Publish project</Button>}
+>
+  <form onSubmit={publishRelease}>
+    <Field label="Release name"><Input name="name" required /></Field>
+    <DialogClose render={<Button variant="secondary" />}>Cancel</DialogClose>
+    <Button type="submit">Publish</Button>
+  </form>
+</Dialog>`,
         `title / description: Accessible dialog heading and optional description.
 trigger: Focusable element that opens the dialog.
 open / defaultOpen / onOpenChange: Modal state.
 size / closeLabel: Width preset and accessible close label.
 initialFocus / finalFocus: Base UI focus targets.`),
-      doc("Layer Dialog", "LayerDialog, Button", "Use for a task that benefits from a distinct header and action footer.", '<LayerDialog title="Edit project" trigger={<Button>Edit</Button>}>Project settings</LayerDialog>',
+      doc("Layer Dialog", "LayerDialog, LayerDialogClose, Button, Field, Input", "Use for a task that benefits from a distinct header and action footer.",
+        `<LayerDialog
+  title="Project settings"
+  description="Edit your project details."
+  open={open}
+  onOpenChange={setOpen}
+  trigger={<Button variant="secondary">Open settings</Button>}
+  actions={
+    <>
+      <LayerDialogClose render={<Button variant="secondary" />}>Cancel</LayerDialogClose>
+      <Button type="submit" form="project-settings">Save changes</Button>
+    </>
+  }
+>
+  <form id="project-settings" onSubmit={saveSettings}>
+    <Field label="Project name"><Input name="name" required /></Field>
+  </form>
+</LayerDialog>`,
         `title / description / trigger: Accessible content and opening control.
 open / defaultOpen / onOpenChange: Drawer state.
 size / verticalAlign: Width and vertical positioning.
 actions / closeLabel / dismissDisabled: Footer actions and dismissal behavior.`),
+      doc("Sheet", "Sheet, SheetClose, Button, Checkbox", "Open a focused panel from a viewport edge for filters, navigation, or supplementary details.",
+        `<Sheet title="Project filters" side="right"
+  trigger={<Button>Open filters</Button>}
+  actions={<SheetClose render={<Button />}>Done</SheetClose>}>
+  <Checkbox label="Include archived projects" />
+</Sheet>`,
+        `side: right (default), left, top, or bottom. Swipe toward that edge to dismiss.
+title / description: Accessible panel heading and optional supporting text.
+trigger / open / defaultOpen / onOpenChange: Opening control and optional controlled state.
+actions: Footer controls that stay visible while the body scrolls.
+closeLabel / initialFocus / finalFocus: Close button label and focus targets.
+disablePointerDismissal: Prevent dismissal from clicks outside the panel.`),
       doc("Popover", "Popover, Button", "Display a small interactive panel next to its trigger.", '<Popover title="Sharing" trigger={<Button>Share</Button>}>Team access</Popover>',
         `trigger: Focusable element that anchors the panel.
 title / description: Optional heading and description.
@@ -194,7 +269,7 @@ size / className: Width preset or utility override.`),
     ],
   },
   {
-    name: "Feedback", description: "Status, progress, and empty states.", components: [
+    name: "Feedback", Icon: RiNotification3Line, description: "Messages, loading indicators, and empty states.", components: [
       doc("Banner", "Banner", "Use an inline message for status or guidance near the content it affects.", '<Banner tone="warning">Your session expires soon.</Banner>',
         `tone: neutral, info, success, warning, or danger. Sets tint and filled status icon.
 children: Message content. Danger defaults to the alert role.
@@ -203,15 +278,13 @@ className: Style the container.`),
         `layout: stacked (default) or anchored, using separate providers when both are needed.
 closeLabel / viewportLabel: Names for dismissal and the notification region.
 toastManager: Optional manager created with createToastManager.
-add options: title, description, type, timeout, actionProps, and positionerProps for anchored toasts.`),
+type: neutral (default), info, success, warning, or error. Pass it to toast.add to pick the notification tone.
+timeout: Milliseconds before automatic dismissal. Set 0 to keep the notification visible.
+title / description / actionProps: Message content and an optional follow-up action.
+positionerProps.anchor: The element the notification follows in the anchored layout.`),
       doc("Loader", "Loader", "Use for work with an unknown completion time.", '<Loader label="Loading projects" />',
         `label: Accessible status label, defaults to Loading.
 size: sm, md, or lg.`),
-      doc("Meter", "Meter", "Show a numeric measurement within a known range.", '<Meter label="Storage used" value={65} />',
-        `label / value: Name and current measurement.
-min / max: Bounds.
-customValue: Optional visible value formatter output.
-tone: neutral, success, warning, danger, or info.`),
       doc("Skeleton Line", "SkeletonLine", "Use decorative placeholders while text content loads.", '<SkeletonLine className="w-32" />',
         `size: sm, md, or lg.
 className: Control width or layout. The placeholder is hidden from assistive technology.`),
@@ -222,33 +295,42 @@ children: Optional action or supporting content.`),
     ],
   },
   {
-    name: "Navigation", description: "Help users move through routes, anchors, and pages.", components: [
-      doc("Breadcrumbs", "Breadcrumbs", "Show the path back to parent pages.", '<Breadcrumbs items={[{ label: "Projects", href: "/projects" }, { label: "Settings" }]} />',
-        `items: Ordered label and optional href pairs. The final item is the current page.
-aria-label: Override the navigation landmark name.`),
-      doc("Pagination", "Pagination", "Move through a known number of pages. Keep the current page in application state.", '<Pagination page={page} pageCount={12} onPageChange={setPage} />',
-        `page / pageCount: Current one-based page and total pages.
-onPageChange: Receives the requested page.
-labels: Override previous, next, or individual page labels.`),
-      doc("Table of Contents", "TableOfContents", "Link to headings within the current document. Set activeId from the current section if available.", '<TableOfContents activeId="setup" items={[{ id: "setup", label: "Setup" }]} />',
-        `items: Heading id, label, and optional nested children.
-activeId: Marks the current location.
-aria-label: Override the navigation landmark name.`),
+    name: "Content", Icon: RiLayoutGridLine, description: "Present and organize labels, people, code, and related content.", components: [
+      doc("Avatar", "Avatar", "Show a person’s profile photo or initials in a circular avatar.", '<Avatar alt="Harper" src="/people/harper.jpg" />',
+        `alt: The person’s accessible name. Pass an empty string for a decorative avatar.
+src: Optional profile image URL.
+fallback: Custom content to display in place of the image. Defaults to initials from alt.
+size: sm, md (default), or lg.`),
+      doc("Badge", "Badge", "Show short status or category labels. Use the outlined dot appearance for low-emphasis status.", '<Badge variant="success" appearance="dot">Healthy</Badge>',
+        `variant: Primary, secondary, semantic status, outline, beta, and color variants. Use lowercase API values.
+appearance: filled (default) or dot. Dots are available for success, warning, error, and neutral.
+icon: Optional leading React element or component for filled badges.
+tone: Supported for legacy badge compositions.`),
+      doc("Card", "Card", "Use a card for related content. The default places its body on a nested panel, with the heading in the outer layer.", '<Card heading="Project overview" description="Studio workspace"><p>3 active projects</p></Card>',
+        `variant: layered (default), outline, elevated, or recessed.
+heading / description: Optional heading and supporting text.
+actions: Optional control in the header.
+children / footer: Main content and optional footer.
+className: Width and layout overrides.`),
+      doc("Code Highlighted", "CodeHighlighted", "Render a source snippet as text with optional syntax highlighting and copy action.", '<CodeHighlighted code="const count = 1;" language="javascript" showLineNumbers copyable />',
+        `code: Source text.
+language: text, javascript, typescript, or json.
+showLineNumbers / copyable: Enable line numbers or copying.
+copyLabels / density: Copy announcements and spacing preset.`),
       doc("Collapsible", "Collapsible", "Hide optional detail behind a disclosure control.", '<Collapsible trigger="Details">Additional information</Collapsible>',
         `trigger: Content inside the disclosure button.
 open / defaultOpen / onOpenChange: Disclosure state.
 disabled / tone: Availability and base or elevated styling.`),
-      doc("Link", "Link", "Use a link for destinations and references.", '<Link href="/docs">Read the docs</Link>',
-        `href: Navigation target.
-variant: default (underlined) or subtle.
-target / rel / aria-current: Native anchor options.`),
+      doc("Kbd", "Kbd, KbdGroup", "Display a keyboard key or a group of shortcut keys.", '<KbdGroup><Kbd>⌘</Kbd><Kbd>K</Kbd></KbdGroup>',
+        `Kbd.children: The key label or symbol.
+KbdGroup.children: Keys that form a shortcut.`),
     ],
   },
   {
-    name: "Data display", description: "Present structured data and values users can copy.", components: [
+    name: "Data display", Icon: RiBarChartBoxLine, description: "Present structured data and measurements.", components: [
       doc("Table", "DataTable", "Render a TanStack Table v8 instance with Sato styling. Configure sorting, filtering, or pagination on the instance, then pass its current row model to the renderer.",
         `import { flexRender, getCoreRowModel, getSortedRowModel, useReactTable } from "@tanstack/react-table";
-import { DataTable } from "@sato/ui";
+import { DataTable } from "sato-ui";
 
 function Projects({ data, columns }) {
   const table = useReactTable({
@@ -265,28 +347,26 @@ caption / emptyMessage: Accessible table caption and no-results content.
 density / striped: Compact or comfortable cells, with optional zebra striping.
 wrapperClassName / className: Style the scroll wrapper and table independently.
 Table: Also exported as a plain semantic table wrapper for static markup.`),
-      doc("Card", "Card", "Use a card for related content. The default places its body on a nested panel, with the heading in the outer layer.", '<Card heading="Project overview" description="Studio workspace"><p>3 active projects</p></Card>',
-        `variant: layered (default), outline, elevated, or recessed.
-heading / description: Optional heading and supporting text.
-actions: Optional control in the header.
-children / footer: Main content and optional footer.
-className: Width and layout overrides.`),
-      doc("Code Highlighted", "CodeHighlighted", "Render a source snippet as text with optional syntax highlighting and copy action.", '<CodeHighlighted code="const count = 1;" language="javascript" showLineNumbers copyable />',
-        `code: Source text.
-language: text, javascript, typescript, or json.
-showLineNumbers / copyable: Enable line numbers or copying.
-copyLabels / density: Copy announcements and spacing preset.`),
-      doc("Clipboard Text", "ClipboardText", "Show a readonly value in a field with a separate copy button.", '<ClipboardText text="project_0187" inputLabel="Project ID" />',
-        `text: Displayed and copied value.
-inputLabel: Accessible name of the readonly field.
-labels / disabled / size: Copy action labels, availability, and size.`),
-      doc("Inline Copy Text", "InlineCopyText", "Offer inline copying for identifiers or short snippets.", '<InlineCopyText>node-42</InlineCopyText>',
-        `children: Plain string to display and copy.
-labels: Override the copy action and status announcements.
-disabled / size: Availability and size.`),
+      doc("Chart", "Chart", "Compare categories, show trends, or visualize proportions with chart styles that use Sato’s theme tokens.",
+        `<Chart type="bar" title="Requests by region" categoryLabel="Region" valueLabel="Requests"
+  data={[{ label: "East", value: 1200 }, { label: "West", value: 850 }]} />`,
+        `type: bar (horizontal), column, line, area, or donut.
+data: Ordered label and numeric value pairs for one series. Donut charts use nonnegative values.
+title / description: Visible title and optional context for the figure.
+categoryLabel / valueLabel: Column labels for the value table and horizontal bars.
+formatValue: Override formatting for exact values. Axis tick labels use compact numbers.
+emptyMessage: Text shown when there is no usable data.
+className: Width and layout overrides for the chart container.`),
+      doc("Meter", "Meter", "Show a numeric measurement within a known range.", '<Meter label="Storage used" value={65} />',
+        `label / value: Name and current measurement.
+min / max: Bounds.
+customValue: Optional visible value formatter output.
+tone: neutral, success, warning, danger, or info.`),
     ],
   },
 ] as const;
+
+export type ComponentName = (typeof componentGroups)[number]["components"][number]["name"];
 
 export function componentUrl(name: string) {
   return "#/components/" + slug(name);

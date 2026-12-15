@@ -3,11 +3,12 @@ import { Drawer as Base } from "@base-ui/react/drawer";
 import { RiCloseLine } from "@remixicon/react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "../../lib/cn";
-import { popupClassName } from "../../lib/overlay";
+import { layerPanelClassName } from "../../lib/layer";
+import { dialogCloseClassName, dialogHeaderClassName, dialogShellClassName } from "../../lib/overlay";
 import { Button } from "../button";
 
 export const layerDialogVariants = cva(
-  [popupClassName, "flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-b-none p-0 translate-x-(--drawer-swipe-movement-x) translate-y-[calc(var(--drawer-swipe-movement-y)+var(--drawer-snap-point-offset,0px))] sm:rounded-b-sato-card"],
+  [dialogShellClassName, "flex max-h-[90dvh] w-full flex-col overflow-hidden rounded-b-none translate-x-(--drawer-swipe-movement-x) translate-y-[calc(var(--drawer-swipe-movement-y)+var(--drawer-snap-point-offset,0px))] sm:rounded-b-sato-card"],
   {
     variants: {
       size: { sm: "sm:max-w-md", md: "sm:max-w-2xl", lg: "sm:max-w-4xl" },
@@ -42,16 +43,18 @@ export const LayerDialog = React.forwardRef<HTMLDivElement, LayerDialogProps>(fu
         <Base.Backdrop className="fixed inset-0 z-50 bg-(--sato-shadow-color)" />
         <Base.Viewport className="fixed inset-0 z-50 grid items-end justify-items-center sm:p-4">
           <Base.Popup ref={ref} className={cn(layerDialogVariants({ size, verticalAlign }), className)}>
-            <header className="relative shrink-0 border-b border-sato-line bg-sato-elevated p-4 pe-12">
+            <header className={dialogHeaderClassName}>
               <Base.Title className="text-base font-semibold text-sato-ink-strong">{title}</Base.Title>
               {description != null && <Base.Description className="mt-1 text-sato-ink-subtle">{description}</Base.Description>}
               <Base.Close render={<Button size="icon" variant="ghost" />} disabled={dismissDisabled}
-                className="absolute end-2 top-2" aria-label={closeLabel}>
+                className={dialogCloseClassName} aria-label={closeLabel}>
                 <RiCloseLine aria-hidden="true" />
               </Base.Close>
             </header>
-            <Base.Content className="min-h-0 overflow-y-auto p-4">{children}</Base.Content>
-            {actions != null && <footer className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-sato-line bg-sato-elevated p-3">{actions}</footer>}
+            <div className={cn(layerPanelClassName, "flex min-h-0 flex-col")}>
+              <Base.Content className="min-h-0 overflow-y-auto p-3">{children}</Base.Content>
+              {actions != null && <footer className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-sato-line px-4 py-3">{actions}</footer>}
+            </div>
           </Base.Popup>
         </Base.Viewport>
       </Base.Portal>

@@ -34,6 +34,8 @@ describe("Button", () => {
     render(<Button>Primary</Button>);
 
     const button = screen.getByRole("button", { name: "Primary" });
+    expect(button).toHaveClass("rounded-sato-control");
+    expect(button).not.toHaveClass("rounded-sato-card");
     expect(button).toHaveAttribute("style", expect.stringContaining("--sato-button-top"));
     expect(button.style.getPropertyValue("--sato-button-bottom")).toBe("var(--sato-raised-bottom)");
     expect(button.querySelector(".bg-linear-to-b")).toBeInTheDocument();
