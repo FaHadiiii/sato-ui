@@ -56,7 +56,7 @@ Run the playground to browse category overviews, live examples, copyable code, a
 | Category | Examples |
 | --- | --- |
 | Actions | Button, Button Group, Clipboard Text |
-| Inputs | Field, Select, Date Picker, WYSIWYG Editor |
+| Inputs | Field, Select, Date Picker, WYSIWYG |
 | Navigation | Sidebar, Tabs, Pagination, Table of Contents |
 | Overlays | Dialog, Layer Dialog, Sheet, Popover, Command Palette |
 | Feedback | Banner, Toast, Loader, Skeleton Line, Empty |

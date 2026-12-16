@@ -4,15 +4,32 @@ import {
   Autocomplete, Avatar, Badge, Banner, Breadcrumbs, Button, ButtonGroup, Card, Chart,
   Checkbox, ClipboardText, CodeHighlighted, Collapsible, Combobox, CommandPalette,
   DatePicker, Dialog, DialogClose, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem,
-  Empty, Field, InlineCopyText, Input, InputArea, InputGroup, InputGroupTrigger, Kbd, KbdGroup, Label,
+  Empty, Field, FilePicker, InlineCopyText, Input, InputArea, InputGroup, InputGroupTrigger, Kbd, KbdGroup, Label,
   LayerDialog, LayerDialogClose, Link, Loader, Meter, Pagination, PasswordInput, Popover,
   Radio, RadioGroup, Select, Sheet, SheetClose, Sidebar, SidebarGroup, SidebarItem, SidebarTree, SkeletonLine,
-  Slider, Switch, Table, TableOfContents, Tabs, TagInput, Toast, Tooltip, TooltipProvider,
-  WysiwygContent, WysiwygEditor, WysiwygToolbar, WysiwygToolbarButton, WysiwygToolbarSeparator,
+  Slider, Stepper, Switch, Table, TableOfContents, Tabs, TagInput, Toast, Tooltip, TooltipProvider,
+  WysiwygContent, Wysiwyg, WysiwygToolbar, WysiwygToolbarButton, WysiwygToolbarSeparator,
   useToastManager, type BadgeProps, type DateRange, type DialogProps, type LayerDialogProps, type MeterProps, type PopoverProps, type toastVariants,
 } from "../src";
+import { BentoExample } from "./bento-example";
+import bentoExampleSource from "./bento-example.tsx?raw";
+import { backgroundExamples } from "./background-reference";
+import uploaderSampleImage from "../public/sato-banner.jpg?inline";
+import { FileUploaderExample } from "./file-uploader-example";
+import fileUploaderSource from "./file-uploader-example.tsx?raw";
+import { StepperExample } from "./stepper-example";
+import stepperSource from "./stepper-example.tsx?raw";
+import { NavbarExample } from "./navbar-example";
+import navbarExampleSource from "./navbar-example.tsx?raw";
 import dateRangeExample from "../docs/recipes/date-range-popover.tsx?raw";
 import { componentUrl, sectionUrl, type ComponentName } from "./component-data";
+
+const uploaderSampleFiles = [
+  new File(["Project brief\nReview requirements and confirm the next milestone."], "project-brief.txt", { type: "text/plain" }),
+  new File([Uint8Array.from(atob(uploaderSampleImage.split(",")[1]), (character) => character.charCodeAt(0))],
+    "sato-banner.jpg", { type: "image/jpeg" }),
+  new File(["Task,Status\nDraft,Complete\nReview,Pending\n"], "project-status.csv", { type: "text/csv" }),
+];
 
 interface ComponentExample {
   title: string;
@@ -240,6 +257,27 @@ export const componentExamples = {
 <Input id="workspace-id" name="workspace" />`,
       <div className="grid w-full max-w-80 gap-1"><Label htmlFor="workspace-id">Workspace ID</Label><Input id="workspace-id" name="workspace" /></div>),
   ],
+  "File Picker": [
+    example("Choose multiple files", "Use Field to label the native picker and explain the accepted types.",
+      '<Field label="Attachments" description="Choose images or PDFs."><FilePicker name="attachments" accept="image/*,.pdf" multiple /></Field>',
+      <Field label="Attachments" description="Choose images or PDFs."><FilePicker name="attachments" accept="image/*,.pdf" multiple /></Field>),
+  ],
+  "File Uploader": [
+    example("Review before upload", "Drop images or PDFs, remove any you don’t need, and pass the remaining files to your upload handler.",
+      fileUploaderSource.trimEnd(), <FileUploaderExample />),
+    example("Compact document upload", "Use the compact row when the upload belongs inside a settings panel.",
+      '<FileUploader variant="compact" accept=".pdf" maxSize={5 * 1024 * 1024} description="PDF up to 5 MiB" onUpload={(files) => console.log(files.length)} />',
+      <FileUploaderExample variant="compact" accept=".pdf" multiple={false} maxSize={5 * 1024 * 1024} description="PDF up to 5 MiB" />),
+    example("Avatar upload", "Click or drop an image on the profile circle to preview it and trigger the upload action.",
+      '<FileUploader variant="avatar" onUpload={(files) => console.log(files.length)} />',
+      <FileUploaderExample variant="avatar" accept="image/*" />),
+    example("Selected file list", "Review file names and sizes, then add or clear the selection.",
+      '<FileUploader multiple accept="image/*,.txt,.csv" onUpload={(selection) => console.log(selection.length)} />',
+      <FileUploaderExample accept="image/*,.txt,.csv" defaultFiles={uploaderSampleFiles} />),
+    example("File gallery", "Review images as thumbnails and other files by type before uploading.",
+      '<FileUploader variant="gallery" multiple accept="image/*,.txt,.csv" onUpload={(selection) => console.log(selection.length)} />',
+      <FileUploaderExample variant="gallery" accept="image/*,.txt,.csv" defaultFiles={uploaderSampleFiles} />),
+  ],
   Input: [
     example("Email and read-only values", "Use the native input type for specialized keyboards and browser validation. Use readOnly when a value should still be focusable and copyable.",
       `<Field label="Email"><Input name="email" type="email" placeholder="name@example.com" /></Field>
@@ -253,14 +291,14 @@ export const componentExamples = {
 </Field>`,
       <Field className="w-full max-w-80" label="Release notes" description="Up to 200 characters."><InputArea name="notes" rows={5} maxLength={200} /></Field>),
   ],
-  "WYSIWYG Editor": [
+  "WYSIWYG": [
     example("Custom formatting toolbar", "Compose the editor from its separate parts when a field needs fewer formatting actions. Keep one content area and choose the toolbar buttons that suit the document.",
       `import {
-  WysiwygEditor, WysiwygContent, WysiwygToolbar,
+  Wysiwyg, WysiwygContent, WysiwygToolbar,
   WysiwygToolbarButton, WysiwygToolbarSeparator,
 } from "sato-ui";
 
-<WysiwygEditor aria-label="Release notes" placeholder="Write release notes…">
+<Wysiwyg aria-label="Release notes" placeholder="Write release notes…">
   <WysiwygToolbar>
     <WysiwygToolbarButton command="bold" />
     <WysiwygToolbarButton command="italic" />
@@ -269,8 +307,8 @@ export const componentExamples = {
     <WysiwygToolbarButton command="undo" />
   </WysiwygToolbar>
   <WysiwygContent />
-</WysiwygEditor>`,
-      <WysiwygEditor aria-label="Release notes" placeholder="Write release notes…" className="w-full max-w-xl">
+</Wysiwyg>`,
+      <Wysiwyg aria-label="Release notes" placeholder="Write release notes…" className="w-full max-w-xl">
         <WysiwygToolbar>
           <WysiwygToolbarButton command="bold" />
           <WysiwygToolbarButton command="italic" />
@@ -279,15 +317,15 @@ export const componentExamples = {
           <WysiwygToolbarButton command="undo" />
         </WysiwygToolbar>
         <WysiwygContent />
-      </WysiwygEditor>),
+      </Wysiwyg>),
     example("Read-only content", "Use readOnly to display formatted content users can still select and copy. Render only the content part when the formatting toolbar is unnecessary.",
-      `<WysiwygEditor aria-label="Published notes" readOnly
+      `<Wysiwyg aria-label="Published notes" readOnly
   defaultValue="<h2>Release notes</h2><p>The <strong>new dashboard</strong> is ready.</p>">
   <WysiwygContent />
-</WysiwygEditor>`,
-      <WysiwygEditor aria-label="Published notes" readOnly defaultValue="<h2>Release notes</h2><p>The <strong>new dashboard</strong> is ready.</p>" className="w-full max-w-xl">
+</Wysiwyg>`,
+      <Wysiwyg aria-label="Published notes" readOnly defaultValue="<h2>Release notes</h2><p>The <strong>new dashboard</strong> is ready.</p>" className="w-full max-w-xl">
         <WysiwygContent />
-      </WysiwygEditor>),
+      </Wysiwyg>),
   ],
   "Input Group": [
     example("Prefix and suffix", "Keep the editable value separate from its units or fixed parts. With these addons, the field submits just the workspace slug.",
@@ -410,6 +448,54 @@ function ProjectPages() {
   return <Pagination page={page} pageCount={12} onPageChange={setPage} />;
 }`,
       <PaginationExample />),
+  ],
+  Stepper: [
+    example("Controlled progress", "Select a numbered step to move through the setup flow.",
+      stepperSource.trimEnd(), <StepperExample />),
+    example("Compact dots", "Show short workflows with compact markers and a completion checkmark.",
+      `<Stepper variant="dots" aria-label="Setup progress" value="members" steps={[
+  { value: "details", label: "Details" },
+  { value: "members", label: "Members" },
+  { value: "review", label: "Review" },
+]} />`,
+      <Stepper className="w-full max-w-xl" variant="dots" aria-label="Setup progress" value="members" steps={[
+        { value: "details", label: "Details" }, { value: "members", label: "Members" }, { value: "review", label: "Review" },
+      ]} />),
+    example("Labeled segments", "Use a separate bar above each step label.",
+      `<Stepper variant="segments" aria-label="Setup stages" value="members" steps={[
+  { value: "details", label: "Details" },
+  { value: "members", label: "Members" },
+  { value: "review", label: "Review" },
+]} />`,
+      <Stepper className="w-full max-w-xl" variant="segments" aria-label="Setup stages" value="members" steps={[
+        { value: "details", label: "Details" }, { value: "members", label: "Members" }, { value: "review", label: "Review" },
+      ]} />),
+    example("Progress bar", "Summarize the current position with a continuous bar and step count.",
+      `<Stepper variant="progress" aria-label="Setup progress" value="members" steps={[
+  { value: "details", label: "Details" },
+  { value: "members", label: "Members" },
+  { value: "review", label: "Review" },
+]} />`,
+      <div className="w-full max-w-xl">
+        <Stepper variant="progress" aria-label="Setup progress" value="members" steps={[
+          { value: "details", label: "Details" }, { value: "members", label: "Members" }, { value: "review", label: "Review" },
+        ]} />
+      </div>),
+    example("Vertical progress", "Use the vertical layout for steps with supporting descriptions.",
+      `<Stepper orientation="vertical" aria-label="Publishing progress" value="review" steps={[
+  { value: "draft", label: "Draft", description: "Write a first version." },
+  { value: "review", label: "Review", description: "Ask a teammate for feedback." },
+  { value: "publish", label: "Publish", description: "Share the finished content." },
+]} />`,
+      <Stepper orientation="vertical" aria-label="Publishing progress" value="review" steps={[
+        { value: "draft", label: "Draft", description: "Write a first version." },
+        { value: "review", label: "Review", description: "Ask a teammate for feedback." },
+        { value: "publish", label: "Publish", description: "Share the finished content." },
+      ]} />),
+  ],
+  Navbar: [
+    example("Rich navigation panels", "Try a product grid, grouped documentation links, and a featured resource in one navigation bar.",
+      navbarExampleSource.trimEnd(), <NavbarExample logoSrc={new URL("../public/sato.svg", import.meta.url).href} />),
   ],
   Sidebar: [
     example("Collapsible navigation rail", "Use the inset variant alongside a content panel. Enable peekable so a collapsed rail can temporarily expand on hover or keyboard focus. Mark the current route with active.",
@@ -694,6 +780,11 @@ function ArchiveAction() {
 <Badge variant="destructive">Failed</Badge>`,
       <div className="flex flex-wrap gap-2"><Badge variant="filled" tone="neutral">Draft</Badge><Badge variant="filled" tone="accent">Featured</Badge><Badge variant="filled" tone="success">Published</Badge><Badge variant="ghost" tone="warning">Needs review</Badge><Badge variant="ghost" tone="danger">Offline</Badge><Badge variant="destructive">Failed</Badge></div>),
   ],
+  Background: backgroundExamples,
+  Bento: [
+    example("Mixed tile sizes", "Pair a two-row tile with smaller tiles and a wide tile beneath them.",
+      bentoExampleSource.trimEnd(), <BentoExample />),
+  ],
   Card: [
     example("Layered card with actions", "Keep the heading and its action on the outer frame. Use the inset panel for the main content and the footer for supporting information.",
       `<Card heading="Project activity" description="This week"
@@ -707,6 +798,49 @@ function ArchiveAction() {
 <Card variant="elevated">Elevated</Card>
 <Card variant="recessed">Recessed</Card>`,
       <div className="grid w-full gap-2 sm:grid-cols-3"><Card variant="outline">Outline</Card><Card variant="elevated">Elevated</Card><Card variant="recessed">Recessed</Card></div>),
+    example("KPI card", "Pair the metric label with its reporting period, then show the value and its comparison in the body.",
+      `import { Card } from "sato-ui";
+
+<Card variant="outline" className="w-full max-w-80" heading="Monthly revenue" description="June 2026">
+  <p className="text-3xl font-semibold tabular-nums text-sato-ink-strong">$24,680</p>
+  <p className="mt-1 text-sm text-sato-ink-subtle">Up 12% from May</p>
+</Card>`,
+      <Card variant="outline" className="w-full max-w-80" heading="Monthly revenue" description="June 2026">
+        <p className="text-3xl font-semibold tabular-nums text-sato-ink-strong">$24,680</p>
+        <p className="mt-1 text-sm text-sato-ink-subtle">Up 12% from May</p>
+      </Card>),
+    example("Product card", "Group the product name and category in the header, and give the price and availability their own row.",
+      `import { Badge, Card } from "sato-ui";
+
+<Card variant="elevated" className="w-full max-w-80" heading="Studio Icons" description="Digital download">
+  <p>120 editable icons for dashboards and apps.</p>
+  <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+    <strong className="text-lg text-sato-ink-strong">$24</strong>
+    <Badge variant="filled" tone="success">Available now</Badge>
+  </div>
+</Card>`,
+      <Card variant="elevated" className="w-full max-w-80" heading="Studio Icons" description="Digital download">
+        <p>120 editable icons for dashboards and apps.</p>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <strong className="text-lg text-sato-ink-strong">$24</strong>
+          <Badge variant="filled" tone="success">Available now</Badge>
+        </div>
+      </Card>),
+    example("Project summary card", "Show status alongside the project heading and use the footer for the next milestone.",
+      `import { Badge, Card } from "sato-ui";
+
+<Card className="w-full max-w-80" heading="Billing redesign" description="Platform team"
+  actions={<Badge variant="filled" tone="accent">In progress</Badge>}
+  footer="Next milestone: design review on June 18">
+  <p className="font-medium text-sato-ink-strong">6 of 8 tasks complete</p>
+  <p className="mt-1 text-sato-ink-subtle">The team is reviewing the checkout flow.</p>
+</Card>`,
+      <Card className="w-full max-w-80" heading="Billing redesign" description="Platform team"
+        actions={<Badge variant="filled" tone="accent">In progress</Badge>}
+        footer="Next milestone: design review on June 18">
+        <p className="font-medium text-sato-ink-strong">6 of 8 tasks complete</p>
+        <p className="mt-1 text-sato-ink-subtle">The team is reviewing the checkout flow.</p>
+      </Card>),
   ],
   "Code Highlighted": [
     example("Compact, copyable snippets", "Set the language for highlighting and use compact density for short examples. Line numbers help when the surrounding text refers to a particular line.",

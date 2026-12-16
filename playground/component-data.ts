@@ -42,7 +42,7 @@ collapsible / peekable: Show a rail toggle and optionally expand the collapsed r
 open / defaultOpen / onOpenChange: Control or initialize the expanded layout. Peeking does not change the saved open state.
 containerClassName: Styles the outer rail when collapsible is enabled.
 toggleLabels: Customize the accessible text for expand and collapse.
-header / footer: Optional content pinned above and below the scrollable list.
+header / footer: Optional content pinned above and below the scrollable list. The list fades at its scroll edges when more items are available.
 children: Links and groups in the navigation region.
 aria-label: Names the navigation landmark.
 SidebarGroup.label: Visible group heading.
@@ -107,12 +107,27 @@ className: Add layout or typography overrides.`),
 value / defaultValue: Controlled or initial value.
 onChange: Native input change handler.
 name / required / disabled: Native form and validation options.`),
+      doc("File Picker", "FilePicker, Field", "Choose local files with a native input that works inside Field and submits with a form.",
+        '<Field label="Attachments"><FilePicker name="attachments" accept="image/*,.pdf" multiple /></Field>',
+        `accept / multiple: Set preferred file types and allow multiple selection.
+name / required / disabled: Native form and validation options.
+onChange: Read the selected FileList from event.currentTarget.files.`),
+      doc("File Uploader", "FileUploader", "Let users choose or drop files, review the selection, and pass it to an application upload handler.",
+        '<FileUploader multiple accept="image/*,.pdf" onUpload={(files) => console.log(files.length)} />',
+        `variant: dropzone (default), compact, avatar, or gallery. Avatar uses a circular image picker and calls onUpload when an image is selected. Gallery displays image thumbnails.
+accept / multiple: Limit selected and dropped files by type and allow more than one file. Avatar and gallery default to image/*.
+maxSize: Optional size limit per file in bytes.
+description: Optional supporting text in the drop area.
+defaultFiles: Optionally populate the initial selection with local File objects.
+onUpload: Receives the selected files when the user presses Upload, or immediately after a valid avatar selection. The app handles the transfer.
+uploading / disabled: Prevent selection, removal, and repeat upload while busy or disabled.
+label / uploadLabel: Customize the chooser and upload button labels.`),
       doc("Input Area", "InputArea, Field", "Use a resizable text area for longer responses.", '<Field label="Notes"><InputArea rows={4} /></Field>',
         `rows: Initial number of visible lines, default 3.
 value / defaultValue: Controlled or initial text.
 onChange / name / disabled: Native textarea props.`),
-      doc("WYSIWYG Editor", "WysiwygEditor", "Edit formatted text with a keyboard-accessible toolbar and save the result as HTML.",
-        `<WysiwygEditor aria-label="Project notes" name="notes"
+      doc("WYSIWYG", "Wysiwyg", "Edit formatted text with a keyboard-accessible toolbar and save the result as HTML.",
+        `<Wysiwyg aria-label="Project notes" name="notes"
   defaultValue="<p>Draft your <strong>project notes</strong> here.</p>"
   placeholder="Write your project notes…" />`,
         `value / defaultValue: Controlled or initial HTML content. The editor keeps formatting supported by its schema.
@@ -214,6 +229,35 @@ labels: Override previous, next, or individual page labels.`),
         `items: Heading id, label, optional custom href, and nested children.
 activeId: Marks the current location.
 aria-label: Override the navigation landmark name.`),
+      doc("Stepper", "Stepper", "Show the current stage of an ordered workflow and which stages are complete.",
+        `<Stepper aria-label="Workspace setup" value="review" steps={[
+  { value: "details", label: "Details" },
+  { value: "review", label: "Review", description: "Check your setup." },
+]} />`,
+        `steps: Ordered items with a unique value and label, plus optional description and disabled state.
+value: The current step value. Earlier steps are shown as complete.
+variant: Numbered, dots, segments, or progress. Defaults to numbered.
+orientation: Horizontal by default. Numbered and dots also support vertical.
+onValueChange: Make steps selectable and handle requests to change the current value. Omit it for display-only steps. The progress variant is display-only.
+aria-label: Name the workflow for assistive technologies.`),
+      doc("Navbar", "Navbar, NavbarItem, NavbarLink, NavbarMenu",
+        "Use a horizontal navigation landmark with direct links and dropdown panels for related destinations.",
+        `<Navbar aria-label="Main navigation">
+  <NavbarMenu label="Products">
+    <NavbarLink href="/components" description="Browse reusable interface components.">Components</NavbarLink>
+    <NavbarLink href="/blocks" description="Start with a complete layout.">Blocks</NavbarLink>
+  </NavbarMenu>
+  <NavbarItem><NavbarLink href="/docs" active>Docs</NavbarLink></NavbarItem>
+</Navbar>`,
+        `brand / actions: Optional content before and after the navigation list.
+align: Align dropdown panels to the active trigger.
+value / defaultValue / onValueChange: Control which menu is open or set the initial menu.
+NavbarItem: Wrap a direct link in the navigation list.
+NavbarMenu.label: Trigger text. Pass a unique value when controlling the open menu.
+NavbarMenu.children / className: Compose dropdown content and set its width or layout.
+NavbarLink.href / active: Destination and current-page marker.
+NavbarLink.icon / description: Optional decorative icon and supporting text.
+NavbarLink.closeOnClick: Close the panel after selecting a link. Defaults to true.`),
     ],
   },
   {
@@ -407,7 +451,7 @@ size: sm, md (default), or lg.`),
 appearance: filled (default) or dot. Dots are available for success, warning, error, and neutral.
 icon: Optional leading React element or component for filled badges.
 tone: Supported for legacy badge compositions.`),
-      doc("Card", "Card", "Use a card for related content. The default places its body on a nested panel, with the heading in the outer layer.", '<Card heading="Project overview" description="Studio workspace"><p>3 active projects</p></Card>',
+      doc("Card", "Card", "Use a card for related content. The default places its body on a nested panel, with the heading in the outer layer. Compose the same slots into KPI, product, and project summary cards.", '<Card heading="Project overview" description="Studio workspace"><p>3 active projects</p></Card>',
         `variant: layered (default), outline, elevated, or recessed.
 heading / description: Optional heading and supporting text.
 actions: Optional control in the header.
@@ -425,6 +469,19 @@ disabled / tone: Availability and base or elevated styling.`),
       doc("Kbd", "Kbd, KbdGroup", "Display a keyboard key or a group of shortcut keys.", '<KbdGroup><Kbd>⌘</Kbd><Kbd>K</Kbd></KbdGroup>',
         `Kbd.children: The key label or symbol.
 KbdGroup.children: Keys that form a shortcut.`),
+      doc("Bento", "Bento, BentoItem, Card", "Arrange content in a responsive grid with tiles that can span columns or rows.",
+        `<Bento columns={3}>
+  <BentoItem colSpan={2}>
+    <Card className="h-full" heading="Workspace overview">12 projects</Card>
+  </BentoItem>
+  <BentoItem>
+    <Card variant="outline" className="h-full" heading="Due this week">3 projects</Card>
+  </BentoItem>
+</Bento>`,
+        `columns: Number of desktop columns. Accepts 2, 3, or 4 and defaults to 4. The grid uses one column on mobile and two at the small breakpoint.
+BentoItem.colSpan: Requested column span from 1 to 4, limited by the available columns.
+BentoItem.rowSpan: One row by default. A value of 2 spans two rows at the desktop breakpoint.
+children: Place BentoItem elements in reading order. Compose Card or your own content inside each tile.`),
     ],
   },
   {
@@ -469,10 +526,17 @@ tone: neutral, success, warning, danger, or info.`),
   },
 ] as const;
 
-export type ComponentName = (typeof componentGroups)[number]["components"][number]["name"];
+export const backgroundDoc = doc("Background", "Background", "Add an interactive decorative pattern to a surface or behind content.",
+        '<Background variant="dither" className="min-h-32 rounded-sato-card bg-sato-recessed" />',
+        `variant: dither (default), dot-grid, or waves. Dither and Waves move while visible. Dot Grid moves in response to the pointer or touch. All three stay still with reduced motion.
+children: Optional content displayed above the pattern.
+className: Set the surface color, dimensions, spacing, and corner radius.`);
+export const backgroundUrl = "#/background";
+
+export type ComponentName = (typeof componentGroups)[number]["components"][number]["name"] | typeof backgroundDoc.name;
 
 export function componentUrl(name: string) {
-  return "#/components/" + slug(name);
+  return name === backgroundDoc.name ? backgroundUrl : "#/components/" + slug(name);
 }
 
 export function sectionUrl(name: string) {

@@ -8,7 +8,7 @@ import { Button } from "../button";
 export const sidebarVariants = cva("flex min-h-0 flex-col overflow-auto bg-sato-base text-sm text-sato-ink", {
   variants: {
     variant: {
-      sidebar: "border-e border-sato-line",
+      sidebar: "",
       floating: "rounded-sato-card border border-sato-line shadow-sato-card",
       inset: "rounded-sato-card bg-sato-recessed",
     },
@@ -61,10 +61,10 @@ export const Sidebar = React.forwardRef<HTMLElement, SidebarProps>(function Side
       )}
       {...props}
     >
-      {header != null && <div data-slot="sidebar-header" className="shrink-0 border-b border-sato-line px-4 py-3 group-data-[state=collapsed]/sidebar:px-1">{header}</div>}
+      {header != null && <div data-slot="sidebar-header" className="shrink-0 px-4 py-3 group-data-[state=collapsed]/sidebar:px-1">{header}</div>}
       <div id={contentId} data-slot="sidebar-content" className="flex min-h-0 flex-1 flex-col gap-2 overflow-x-hidden overflow-y-auto p-2">{children}</div>
       {(footer != null || collapsible) && (
-        <div data-slot="sidebar-footer" className="shrink-0 border-t border-sato-line p-2">
+        <div data-slot="sidebar-footer" className="shrink-0 p-2">
           {footer}
           {collapsible && (
             <Button variant="ghost" size="icon" aria-controls={contentId} aria-expanded={state !== "collapsed"}

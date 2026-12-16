@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.1.2 · 2026-12-16
+
+Adds responsive App Shell and Auth blocks, new navigation and file controls, and a dedicated Background gallery.
+
+### Added
+
+- App Shell blocks with sidebar and top navigation, plus Auth blocks with three layouts for sign-in and sign-up, optional provider actions, and desktop, tablet, and mobile previews.
+- Navbar with rich dropdown panels, Stepper with numbered, dot, segmented, and progress layouts, and Bento for responsive multi-span grids.
+- File Picker and File Uploader with a native picker, drag-and-drop selection, file type and size filtering, and compact, avatar, and gallery layouts.
+- Background with Dither, Dot Grid, and Waves patterns, theme-aware rendering, and reduced-motion support.
+- File-tree source previews and Copy Page actions for blocks, with published Markdown and prompt links for Claude and ChatGPT.
+
+### Changed
+
+- Sidebar uses a scroll-edge fade by default. The playground preview grid now fills short rows and draws a continuous dotted perimeter.
+- Card previews include KPI, product, and project summary patterns.
+- The rich-text editor is documented as WYSIWYG and exported as `Wysiwyg`. Existing `WysiwygEditor` imports remain available.
+
+### Fixed
+
+- Auth form links switch inside the device preview, and the preview waits for the correct theme before revealing its contents.
+
 ## 0.1.1 · 2026-12-16
 
 Adds an offline workflow for building with Sato UI, plus Date Picker improvements and expanded playground documentation.
