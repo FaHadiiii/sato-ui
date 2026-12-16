@@ -9,8 +9,9 @@ import {
   Radio, RadioGroup, Select, Sheet, SheetClose, Sidebar, SidebarGroup, SidebarItem, SidebarTree, SkeletonLine,
   Slider, Switch, Table, TableOfContents, Tabs, TagInput, Toast, Tooltip, TooltipProvider,
   WysiwygContent, WysiwygEditor, WysiwygToolbar, WysiwygToolbarButton, WysiwygToolbarSeparator,
-  useToastManager, type BadgeProps, type DialogProps, type LayerDialogProps, type MeterProps, type PopoverProps, type toastVariants,
+  useToastManager, type BadgeProps, type DateRange, type DialogProps, type LayerDialogProps, type MeterProps, type PopoverProps, type toastVariants,
 } from "../src";
+import dateRangeExample from "../docs/recipes/date-range-popover.tsx?raw";
 import { componentUrl, sectionUrl, type ComponentName } from "./component-data";
 
 interface ComponentExample {
@@ -18,6 +19,26 @@ interface ComponentExample {
   description: string;
   code: string;
   preview: React.ReactNode;
+}
+
+function DateRangePreview() {
+  const [range, setRange] = React.useState<DateRange>();
+  const [month, setMonth] = React.useState(() => new Date());
+
+  return (
+    <Popover title="Reporting period" className="max-w-[min(calc(100vw_-_2rem),36rem)]"
+      trigger={<Button variant="secondary">Choose reporting dates</Button>}>
+      <DatePicker className="mt-2" mode="range" numberOfMonths={2}
+        month={month} onMonthChange={setMonth} selected={range} onChange={setRange}
+        footer={<Button variant="ghost" size="sm" onClick={() => {
+          const to = new Date();
+          const from = new Date(to);
+          from.setDate(to.getDate() - 6);
+          setRange({ from, to });
+          setMonth(from);
+        }}>Last 7 days</Button>} />
+    </Popover>
+  );
 }
 
 function example(title: string, description: string, code: string, preview: React.ReactNode): ComponentExample {
@@ -329,13 +350,16 @@ export const componentExamples = {
       <Field className="w-full max-w-80" label="Framework"><Autocomplete width="input" options={frameworks} /></Field>),
   ],
   "Date Picker": [
-    example("Single date and range", "Choose single for one date and range for a continuous period. In a range, choose the start date and then the end date.",
+    example("Single date and range", "Choose single for one date or range for a continuous period. Use the month and year dropdowns to jump directly to a date.",
       `<DatePicker mode="single" aria-label="Due date" />
 <DatePicker mode="range" aria-label="Travel dates" />`,
       <div className="flex flex-wrap justify-center gap-4"><DatePicker mode="single" aria-label="Due date" /><DatePicker mode="range" aria-label="Travel dates" /></div>),
-    example("Multiple dates", "Use multiple mode for dates that may be separated. Selecting an already selected day removes it. Elevated adds a raised surface.",
+    example("Multiple dates", "Use multiple mode for dates that may be separated. Adjacent selections share a highlight, and selecting a highlighted day removes it.",
       `<DatePicker mode="multiple" tone="elevated" aria-label="Available dates" />`,
       <DatePicker mode="multiple" tone="elevated" aria-label="Available dates" />),
+    example("Two-month range in a popover", "Browse consecutive months, jump to a year, or select a preset to move the calendar and set the range in one action.",
+      dateRangeExample,
+      <DateRangePreview />),
   ],
   Slider: [
     example("Range and vertical controls", "Pass an array for a range and a number for a single thumb. Label each thumb when the ends have different meanings. Focus a thumb and use the arrow keys to make small adjustments.",

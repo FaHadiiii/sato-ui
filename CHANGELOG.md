@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.1.1 · 2026-12-16
+
+Adds an offline workflow for building with Sato UI, plus Date Picker improvements and expanded playground documentation.
+
+### Added
+
+- `sato docs`, `sato search`, and `sato check colors` for offline component lookup, recipe discovery, and color utility validation.
+- A Markdown and JSON catalog with 48 type-checked component references, workflow recipes, component selection guidance, and Sato color utilities.
+- The installable `sato-ui` skill and a playground guide with paired design examples.
+- `llms.txt`, shareable Markdown pages, and playground actions to copy page content or links and open AI chats.
+
+### Changed
+
+- `DatePicker` uses Sato `Select` for month and year navigation and shares a selection highlight across single, multiple, and range modes.
+- `DatePicker` supports consecutive months, selection limits, and a `footer` for guidance or presets. The reporting range example includes a `Last 7 days` shortcut.
+
+### Fixed
+
+- The playground dev server now serves Markdown files and their Vite module imports separately.
+
 ## 0.1.0 · 2026-12-15
 
 First release of Sato UI, an ESM React component library styled with Tailwind CSS v4 and Sato design tokens.

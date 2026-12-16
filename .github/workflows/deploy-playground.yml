@@ -26,7 +26,9 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      - run: npm run build
       - run: npm run build:playground
+      - run: cp dist/component-catalog.{md,json} dist-playground/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist-playground

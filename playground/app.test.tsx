@@ -1,6 +1,7 @@
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
+import { version } from "../package.json";
 import { App } from "./app";
 import { componentGroups, componentUrl, sectionUrl, slug } from "./component-data";
 
@@ -120,7 +121,7 @@ it("opens the mobile navigation sheet with the package version", async () => {
   await user.click(screen.getByRole("button", { name: "Open navigation" }));
   const sheet = await screen.findByRole("dialog", { name: "Navigation" });
   expect(within(sheet).getByRole("navigation", { name: "Playground navigation" })).toBeInTheDocument();
-  expect(within(sheet).getByText(/v0\.1\.0/)).toBeInTheDocument();
+  expect(within(sheet).getByText(`v${version}`)).toBeInTheDocument();
 });
 
 it("links each project guide from the root sidebar", async () => {

@@ -12,11 +12,7 @@ export interface CopyLabels {
   failed?: string;
 }
 
-export function CopyAction({ text, labels, disabled }: {
-  text: string;
-  labels?: CopyLabels;
-  disabled?: boolean;
-}) {
+export function useCopyFeedback(resetKey: string) {
   const [state, setState] = React.useState<"idle" | "pending" | "copied" | "failed">("idle");
   const attempt = React.useRef(0);
   const locked = React.useRef(false);
@@ -29,10 +25,11 @@ export function CopyAction({ text, labels, disabled }: {
       clearTimeout(resetTimer.current);
       locked.current = false;
     };
-  }, [text]);
+  }, [resetKey]);
 
-  async function copy() {
-    if (disabled || locked.current) return;
+  async function copy(text: string, allowRepeat = false) {
+    if (locked.current && !allowRepeat) return;
+    clearTimeout(resetTimer.current);
     locked.current = true;
     const id = ++attempt.current;
     setState("pending");
@@ -52,7 +49,27 @@ export function CopyAction({ text, labels, disabled }: {
     }, feedbackDuration);
   }
 
+  return { state, copy };
+}
+
+export function CopyFeedbackIcon({ state }: { state: ReturnType<typeof useCopyFeedback>["state"] }) {
   const showCopyIcon = state === "idle" || state === "pending";
+
+  return (
+    <span aria-hidden="true" className="relative size-4">
+      <RiFileCopyLine className={cn(iconClassName, !showCopyIcon && "opacity-0 motion-safe:-translate-y-1 motion-safe:scale-75")} />
+      <RiCheckLine className={cn(iconClassName, "text-sato-success", state !== "copied" && "opacity-0 motion-safe:translate-y-1 motion-safe:scale-75")} />
+      <RiErrorWarningLine className={cn(iconClassName, "text-sato-danger", state !== "failed" && "opacity-0 motion-safe:translate-y-1 motion-safe:scale-75")} />
+    </span>
+  );
+}
+
+export function CopyAction({ text, labels, disabled }: {
+  text: string;
+  labels?: CopyLabels;
+  disabled?: boolean;
+}) {
+  const { state, copy } = useCopyFeedback(text);
 
   return (
     <>
@@ -62,13 +79,9 @@ export function CopyAction({ text, labels, disabled }: {
         aria-label={labels?.copyAction ?? "Copy"}
         disabled={disabled}
         aria-disabled={state !== "idle" || undefined}
-        onClick={() => { void copy(); }}
+        onClick={() => { if (!disabled) void copy(text); }}
       >
-        <span aria-hidden="true" className="relative size-4">
-          <RiFileCopyLine className={cn(iconClassName, !showCopyIcon && "opacity-0 motion-safe:-translate-y-1 motion-safe:scale-75")} />
-          <RiCheckLine className={cn(iconClassName, "text-sato-success", state !== "copied" && "opacity-0 motion-safe:translate-y-1 motion-safe:scale-75")} />
-          <RiErrorWarningLine className={cn(iconClassName, "text-sato-danger", state !== "failed" && "opacity-0 motion-safe:translate-y-1 motion-safe:scale-75")} />
-        </span>
+        <CopyFeedbackIcon state={state} />
       </Button>
       <span role="status" className="sr-only">
         {state === "copied" && (labels?.copied ?? "Copied to clipboard")}

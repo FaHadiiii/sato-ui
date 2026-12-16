@@ -18,6 +18,12 @@ function doc<Name extends string>(name: Name, exports: string, description: stri
   };
 }
 
+export function componentExample(component: ComponentDoc) {
+  return component.example.startsWith("import ")
+    ? component.example
+    : `import { ${component.exports} } from "sato-ui";\n\n${component.example}`;
+}
+
 export function slug(name: string) {
   return name.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 }
@@ -51,13 +57,23 @@ SidebarItem.icon: Optional decorative leading icon.`);
 export const componentGroups = [
   {
     name: "Actions", Icon: RiCursorLine, description: "Buttons and copy controls.", components: [
-      doc("Button", "Button", "Use a button for an action. Use its render prop to compose another interactive element when needed.", '<Button onClick={save}>Save</Button>',
+      doc("Button", "Button", "Use a button for an action. Use its render prop to compose another interactive element when needed.", '<Button type="submit">Save</Button>',
         `variant: primary (default), secondary, ghost, or danger.
 size: sm, md (default), lg, or icon.
 loading: Shows progress and prevents activation.
 disabled / type / onClick: Standard button behavior.
 render / nativeButton: Base UI composition and native button semantics.`),
-      doc("Icon Button", "Button", "Use the icon size for a square action. Supply a name when the button contains only an icon.", '<Button size="icon" aria-label="Close"><RiCloseLine /></Button>',
+      doc("Icon Button", "Button", "Use the icon size for a square action. Supply a name when the button contains only an icon.",
+        `import { RiCloseLine } from "@remixicon/react";
+import { Button } from "sato-ui";
+
+export function CloseButton({ onClose }: { onClose: () => void }) {
+  return (
+    <Button size="icon" aria-label="Close" onClick={onClose}>
+      <RiCloseLine aria-hidden="true" />
+    </Button>
+  );
+}`,
         `size: Set to icon.
 aria-label: Required when the icon is the only content.
 variant: Uses the same variants as Button.`),
@@ -143,12 +159,16 @@ placeholder / emptyMessage / disabled: Search prompt, empty feedback, and availa
 value / defaultValue / onValueChange: Control or listen to the input text.
 onSelect: Receives the chosen suggestion.
 placeholder / emptyMessage / width: Configure the search prompt, empty feedback, and popup width.`),
-      doc("Date Picker", "DatePicker", "Display an inline calendar with keyboard navigation and selection feedback.", '<DatePicker mode="range" aria-label="Travel dates" />',
+      doc("Date Picker", "DatePicker", "Display an inline calendar with selection feedback. Use the month and year dropdowns to jump directly to a date.", '<DatePicker mode="range" aria-label="Travel dates" />',
         `mode: single (default), multiple, or range.
 selected / defaultSelected / onChange: Date, date array, or range with from and optional to according to mode.
-defaultMonth: Initial visible month.
-min / max / isDateDisabled / disabled: Limit date selection.
-locale / weekStartsOn / labels: Localize the calendar.`),
+month / defaultMonth / onMonthChange: Control, initialize, or listen to the first visible month.
+numberOfMonths: Number of consecutive months to display.
+min / max / isDateDisabled / disabled: Date bounds and availability. The month chooser respects min and max.
+minSelected / maxSelected: Number of dates allowed in multiple mode.
+minNights / maxNights / excludeDisabled: Range length in nights and whether a range may cross an unavailable date.
+footer: Guidance, selection counts, or custom preset actions.
+locale / weekStartsOn / labels: Localize calendar dates, weekday order, and navigation controls.`),
       doc("Slider", "Slider", "Select a value on a segmented track. An array renders multiple thumbs.", '<Slider label="Gain" min={0} max={100} defaultValue={45} showValue />',
         `min / max / step: Range and increment.
 value / defaultValue: Numeric value or ordered array.
@@ -178,7 +198,14 @@ listClassName / indicatorClassName: Style the list and its selection indicator.`
       doc("Breadcrumbs", "Breadcrumbs", "Show the path back to parent pages.", '<Breadcrumbs items={[{ label: "Projects", href: "/projects" }, { label: "Settings" }]} />',
         `items: Ordered label and optional href pairs. The final item is the current page.
 aria-label: Override the navigation landmark name.`),
-      doc("Pagination", "Pagination", "Move through a known number of pages. Keep the current page in application state.", '<Pagination page={page} pageCount={12} onPageChange={setPage} />',
+      doc("Pagination", "Pagination", "Move through a known number of pages. Keep the current page in application state.",
+        `import { useState } from "react";
+import { Pagination } from "sato-ui";
+
+export function ProjectPagination() {
+  const [page, setPage] = useState(1);
+  return <Pagination page={page} pageCount={12} onPageChange={setPage} />;
+}`,
         `page / pageCount: Current one-based page and total pages.
 onPageChange: Receives the requested page.
 labels: Override previous, next, or individual page labels.`),
@@ -192,42 +219,81 @@ aria-label: Override the navigation landmark name.`),
   {
     name: "Overlays", Icon: RiStackLine, description: "Floating menus, contextual help, and modal tasks.", components: [
       doc("Dialog", "Dialog, DialogClose, Button, Field, Input", "Use a modal for a focused task with a named heading.",
-        `<Dialog
-  title="Publish project"
-  description="Make this release available to your team."
-  open={open}
-  onOpenChange={setOpen}
-  trigger={<Button variant="secondary">Publish project</Button>}
->
-  <form onSubmit={publishRelease}>
-    <Field label="Release name"><Input name="name" required /></Field>
-    <DialogClose render={<Button variant="secondary" />}>Cancel</DialogClose>
-    <Button type="submit">Publish</Button>
-  </form>
-</Dialog>`,
+        `import { useState, type FormEvent } from "react";
+import { Button, Dialog, DialogClose, Field, Input } from "sato-ui";
+
+export function PublishDialog({ onPublish }: { onPublish: (name: string) => void }) {
+  const [open, setOpen] = useState(false);
+
+  function publishRelease(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const name = String(new FormData(event.currentTarget).get("name") ?? "").trim();
+    if (!name) return;
+
+    onPublish(name);
+    setOpen(false);
+  }
+
+  return (
+    <Dialog
+      title="Publish project"
+      description="Make this release available to your team."
+      open={open}
+      onOpenChange={setOpen}
+      trigger={<Button variant="secondary">Publish project</Button>}
+    >
+      <form onSubmit={publishRelease}>
+        <Field label="Release name"><Input name="name" required /></Field>
+        <DialogClose render={<Button type="button" variant="secondary" />}>Cancel</DialogClose>
+        <Button type="submit">Publish</Button>
+      </form>
+    </Dialog>
+  );
+}`,
         `title / description: Accessible dialog heading and optional description.
 trigger: Focusable element that opens the dialog.
 open / defaultOpen / onOpenChange: Modal state.
 size / closeLabel: Width preset and accessible close label.
 initialFocus / finalFocus: Base UI focus targets.`),
       doc("Layer Dialog", "LayerDialog, LayerDialogClose, Button, Field, Input", "Use for a task that benefits from a distinct header and action footer.",
-        `<LayerDialog
-  title="Project settings"
-  description="Edit your project details."
-  open={open}
-  onOpenChange={setOpen}
-  trigger={<Button variant="secondary">Open settings</Button>}
-  actions={
-    <>
-      <LayerDialogClose render={<Button variant="secondary" />}>Cancel</LayerDialogClose>
-      <Button type="submit" form="project-settings">Save changes</Button>
-    </>
+        `import { useId, useState, type FormEvent } from "react";
+import { Button, Field, Input, LayerDialog, LayerDialogClose } from "sato-ui";
+
+export function ProjectSettings({ onSave }: { onSave: (name: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const formId = useId();
+
+  function saveSettings(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const name = String(new FormData(event.currentTarget).get("name") ?? "").trim();
+    if (!name) return;
+
+    onSave(name);
+    setOpen(false);
   }
->
-  <form id="project-settings" onSubmit={saveSettings}>
-    <Field label="Project name"><Input name="name" required /></Field>
-  </form>
-</LayerDialog>`,
+
+  return (
+    <LayerDialog
+      title="Project settings"
+      description="Edit your project details."
+      open={open}
+      onOpenChange={setOpen}
+      trigger={<Button variant="secondary">Open settings</Button>}
+      actions={
+        <>
+          <LayerDialogClose render={<Button type="button" variant="secondary" />}>
+            Cancel
+          </LayerDialogClose>
+          <Button type="submit" form={formId}>Save changes</Button>
+        </>
+      }
+    >
+      <form id={formId} onSubmit={saveSettings}>
+        <Field label="Project name"><Input name="name" required /></Field>
+      </form>
+    </LayerDialog>
+  );
+}`,
         `title / description / trigger: Accessible content and opening control.
 open / defaultOpen / onOpenChange: Drawer state.
 size / verticalAlign: Width and vertical positioning.
@@ -255,13 +321,32 @@ children: Short descriptive text.
 side / align / spacing: Placement and padding.
 open / defaultOpen / onOpenChange / disabled: Visibility and availability.
 TooltipProvider.delay / closeDelay: Shared opening and closing delays in milliseconds.`),
-      doc("Dropdown Menu", "DropdownMenu, DropdownMenuItem, Button", "Group related commands in a keyboard-navigable popup.", '<DropdownMenu trigger={<Button>Actions</Button>}><DropdownMenuItem onClick={rename}>Rename</DropdownMenuItem></DropdownMenu>',
+      doc("Dropdown Menu", "DropdownMenu, DropdownMenuItem, Button", "Group related commands in a keyboard-navigable popup.",
+        `import { Button, DropdownMenu, DropdownMenuItem } from "sato-ui";
+
+export function ProjectMenu({ onRename }: { onRename: () => void }) {
+  return (
+    <DropdownMenu trigger={<Button>Actions</Button>}>
+      <DropdownMenuItem onClick={onRename}>Rename</DropdownMenuItem>
+    </DropdownMenu>
+  );
+}`,
         `trigger: Focusable element that opens the menu.
 side / align / width: Popup placement and width preset.
 open / defaultOpen / onOpenChange: Menu state.
 DropdownMenuItem.disabled / tone / onClick: Item availability, emphasis, and action.
 Related parts: Checkbox items, radio items and group, and separators are also exported.`),
-      doc("Command Palette", "CommandPalette, Button", "Let users filter actions by label or keywords and select with Enter.", '<CommandPalette trigger={<Button>Commands</Button>} items={[{ id: "save", label: "Save", group: "File", onSelect: save }]} />',
+      doc("Command Palette", "CommandPalette, Button", "Let users filter actions by label or keywords and select with Enter.",
+        `import { Button, CommandPalette } from "sato-ui";
+
+export function ProjectCommands({ onSave }: { onSave: () => void }) {
+  return (
+    <CommandPalette
+      trigger={<Button>Commands</Button>}
+      items={[{ id: "save", label: "Save", group: "File", onSelect: onSave }]}
+    />
+  );
+}`,
         `items: Entries with id, label, onSelect, and optional group, keywords, icon, or disabled.
 trigger / open / defaultOpen / onOpenChange: Opening element and dialog state.
 searchLabel / placeholder / emptyMessage: Search and empty feedback.
@@ -274,7 +359,23 @@ size / className: Width preset or utility override.`),
         `tone: neutral, info, success, warning, or danger. Sets tint and filled status icon.
 children: Message content. Danger defaults to the alert role.
 className: Style the container.`),
-      doc("Toast", "Toast, useToastManager", "Use a provider to announce temporary feedback without moving focus. The stack expands on hover or keyboard focus.", '<Toast><SaveAction /></Toast>\n// Inside SaveAction\nconst toast = useToastManager();\ntoast.add({ title: "Saved", type: "success" });',
+      doc("Toast", "Toast, useToastManager, Button", "Use a provider to announce temporary feedback without moving focus. The stack expands on hover or keyboard focus.",
+        `import { Button, Toast, useToastManager } from "sato-ui";
+
+function SaveAction({ onSave }: { onSave: () => void }) {
+  const toast = useToastManager();
+
+  function save() {
+    onSave();
+    toast.add({ title: "Saved", type: "success" });
+  }
+
+  return <Button onClick={save}>Save project</Button>;
+}
+
+export function ProjectSave({ onSave }: { onSave: () => void }) {
+  return <Toast><SaveAction onSave={onSave} /></Toast>;
+}`,
         `layout: stacked (default) or anchored, using separate providers when both are needed.
 closeLabel / viewportLabel: Names for dismissal and the notification region.
 toastManager: Optional manager created with createToastManager.
@@ -328,11 +429,13 @@ KbdGroup.children: Keys that form a shortcut.`),
   },
   {
     name: "Data display", Icon: RiBarChartBoxLine, description: "Present structured data and measurements.", components: [
-      doc("Table", "DataTable", "Render a TanStack Table v8 instance with Sato styling. Configure sorting, filtering, or pagination on the instance, then pass its current row model to the renderer.",
-        `import { flexRender, getCoreRowModel, getSortedRowModel, useReactTable } from "@tanstack/react-table";
+      doc("Table", "Table, DataTable", "Use Table for semantic markup when your app renders its own rows and actions. Use DataTable for a TanStack Table v8 instance. Configure sorting, filtering, or pagination in TanStack and pass the instance to DataTable.",
+        `import { flexRender, getCoreRowModel, getSortedRowModel, useReactTable, type ColumnDef } from "@tanstack/react-table";
 import { DataTable } from "sato-ui";
 
-function Projects({ data, columns }) {
+type Project = { name: string; status: string };
+
+export function Projects({ data, columns }: { data: Project[]; columns: ColumnDef<Project>[] }) {
   const table = useReactTable({
     data,
     columns,
@@ -346,7 +449,7 @@ flexRender: Renderer imported from @tanstack/react-table in the consuming app.
 caption / emptyMessage: Accessible table caption and no-results content.
 density / striped: Compact or comfortable cells, with optional zebra striping.
 wrapperClassName / className: Style the scroll wrapper and table independently.
-Table: Also exported as a plain semantic table wrapper for static markup.`),
+Table.children: Supply native table markup, including column headers and rows.`),
       doc("Chart", "Chart", "Compare categories, show trends, or visualize proportions with chart styles that use Sato’s theme tokens.",
         `<Chart type="bar" title="Requests by region" categoryLabel="Region" valueLabel="Requests"
   data={[{ label: "East", value: 1200 }, { label: "West", value: 850 }]} />`,

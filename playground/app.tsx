@@ -70,10 +70,12 @@ import {
 import { version } from "../package.json";
 import { tokenGroups } from "./token-data";
 
-import { componentGroups, componentUrl, sectionUrl, slug, type ComponentDoc, type ComponentName } from "./component-data";
+import { componentExample, componentGroups, componentUrl, sectionUrl, slug, type ComponentDoc, type ComponentName } from "./component-data";
 
 import { componentExamples } from "./component-examples";
 import { Documentation, documentationPages } from "./documentation-pages";
+import { markdownPages } from "./markdown-pages";
+import { PageActions } from "./page-actions";
 
 const DemoFilter = React.createContext<{ section?: string; component?: string }>({});
 
@@ -249,14 +251,14 @@ function ComponentsPage() {
         <div className="flex flex-col items-center gap-2.5">
           <Button variant="secondary">
             <RiAddLine />
-            Create worker
+            Create project
           </Button>
           <Button>
             <RiAddLine />
-            Create worker
+            Create project
           </Button>
           <Button variant="secondary" loading>
-            Create worker
+            Create project
           </Button>
         </div>
     ),
@@ -667,9 +669,7 @@ function PlaygroundNavigation({ route, onNavigate, className, desktop }: {
 }
 
 function ReferencePage({ component, section }: { component: ComponentDoc<ComponentName>; section: string }) {
-  const example = component.example.startsWith("import ")
-    ? component.example
-    : 'import { ' + component.exports + ' } from "sato-ui";\n\n' + component.example;
+  const example = componentExample(component);
   return (
     <div className="grid gap-7">
       <div id="preview" tabIndex={-1} className="grid gap-2 scroll-mt-6">
@@ -901,6 +901,11 @@ export function App() {
   const documentation = documentationPages.find(({ href }) => href === currentRoute);
   const title = component?.name ?? group?.name ?? documentation?.name ?? (colors ? "Colors" : playground ? "Playground" : "Page not found");
   const description = component?.description ?? group?.description ?? documentation?.description;
+  const pageUrl = new URL(window.location.href);
+  const markdownMode = pageUrl.searchParams.get("format") === "markdown";
+  pageUrl.searchParams.delete("format");
+  pageUrl.hash = currentRoute;
+  const markdownPage = markdownPages.get(currentRoute);
   const sections = component
     ? [
       { id: "preview", label: "Preview" },
@@ -913,6 +918,18 @@ export function App() {
       : documentation?.sections.map(({ id, label }) => ({ id, label }))
         ?? (colors ? tokenGroups.map(({ title }) => title) : playground ? componentGroups.map(({ name }) => name) : [])
         .map((label) => ({ id: slug(label), label }));
+
+  if (markdownMode && markdownPage) {
+    return (
+      <main className="fixed inset-0 overflow-auto bg-sato-base p-4 sm:p-8">
+        <div className="mx-auto grid max-w-4xl gap-4">
+          <h1 className="text-xl font-semibold text-sato-ink-strong">{title} Markdown</h1>
+          <Link href={pageUrl.href}>Back to documentation</Link>
+          <pre className="overflow-x-auto whitespace-pre-wrap break-words text-sm text-sato-ink">{markdownPage.markdown}</pre>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <div className="fixed inset-0 grid overflow-clip md:grid-cols-[auto_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)] md:gap-2 md:py-2 md:pe-2">
@@ -955,9 +972,12 @@ export function App() {
         <main ref={pagePanel} className="min-h-0 flex-1 overflow-y-auto rounded-b-sato-card [scrollbar-gutter:stable]">
           <div className="mx-auto w-full max-w-6xl min-w-0 px-4 py-6 sm:px-6 md:py-8">
             <div className={sections.length ? "grid gap-6 lg:grid-cols-[minmax(0,1fr)_10rem] lg:gap-x-8" : "grid gap-6"}>
-              <div className="grid gap-1 lg:col-start-1 lg:row-start-1">
-                <h1 className="text-xl font-semibold tracking-tight text-sato-ink-strong">{title}</h1>
-                {description && <p className="max-w-2xl text-sm text-sato-ink-subtle">{description}</p>}
+              <div className="flex flex-wrap items-start justify-between gap-3 lg:col-start-1 lg:row-start-1">
+                <div className="grid min-w-0 flex-1 basis-72 gap-1">
+                  <h1 className="text-xl font-semibold tracking-tight text-sato-ink-strong">{title}</h1>
+                  {description && <p className="max-w-2xl text-sm text-sato-ink-subtle">{description}</p>}
+                </div>
+                {markdownPage && <PageActions key={currentRoute} markdown={markdownPage.markdown} markdownUrl={new URL(markdownPage.path, pageUrl).href} pageUrl={pageUrl.href} />}
               </div>
               {sections.length > 0 && (
                 <PageContents key={currentRoute} panelRef={pagePanel} route={currentRoute} sectionId={sectionId} sections={sections} />

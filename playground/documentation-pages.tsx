@@ -1,10 +1,12 @@
 import type { ReactNode } from "react";
-import { RiDownload2Line, RiFileShield2Line, RiHistoryLine, RiTerminalBoxLine, type RemixiconComponentType } from "@remixicon/react";
+import { RiBookOpenLine, RiDownload2Line, RiFileShield2Line, RiHistoryLine, RiTerminalBoxLine, type RemixiconComponentType } from "@remixicon/react";
 import { CodeHighlighted, Link } from "../src";
-import { version } from "../package.json";
+import { homepage, repository, version } from "../package.json";
 import changelog from "../CHANGELOG.md?raw";
 import license from "../LICENSE?raw";
+import gettingStarted from "../docs/getting-started.md?raw";
 import { slug } from "./component-data";
+import { designPrincipleSections, designPrinciplesMarkdown } from "./design-principles";
 
 interface DocumentationSection {
   id: string;
@@ -17,24 +19,80 @@ interface DocumentationPage {
   name: string;
   Icon: RemixiconComponentType;
   description: string;
+  markdown: string;
   sections: readonly DocumentationSection[];
+}
+
+function changelogText(text: string) {
+  return text.split(/(`[^`]+`)/).map((part, index) => index % 2 === 0 ? part : (
+    <code key={index} className="break-words rounded-sato-sm border border-sato-line bg-sato-recessed px-1.5 py-0.5 text-[0.875em]">
+      {part.slice(1, -1)}
+    </code>
+  ));
+}
+
+function changelogBlocks(source: string) {
+  return source.trim().split(/\n\s*\n/).filter(Boolean).map((block) => {
+    const lines = block.split("\n");
+    if (lines.every((line) => /^[-*] /.test(line))) {
+      return (
+        <ul key={block} className="list-disc space-y-2 ps-5 marker:text-sato-ink-subtle">
+          {lines.map((line) => <li key={line}>{changelogText(line.slice(2))}</li>)}
+        </ul>
+      );
+    }
+    return <p key={block}>{changelogText(block)}</p>;
+  });
 }
 
 const releases = changelog.trim().split(/^## /m).slice(1).map((release) => {
   const [label, ...lines] = release.split("\n");
+  const [intro, ...groups] = lines.join("\n").split(/^### /m);
   return {
     id: "release-" + slug(label),
     label,
-    content: lines.join("\n").trim().split(/\n\s*\n/).map((block) => {
-      const bullets = block.split(/^\s*[-*] /m);
-      return bullets.length > 1 && bullets[0].trim() === "" ? (
-        <ul key={block} className="list-disc space-y-1 ps-5">
-          {bullets.slice(1).map((bullet) => <li key={bullet}>{bullet.trim()}</li>)}
-        </ul>
-      ) : <p key={block}>{block}</p>;
-    }),
+    content: (
+      <>
+        {changelogBlocks(intro)}
+        {groups.map((group) => {
+          const [title, ...body] = group.split("\n");
+          return (
+            <div key={title} className="grid gap-2 border-t border-sato-hairline pt-3">
+              <h3 className="font-semibold text-sato-ink-strong">{title}</h3>
+              {changelogBlocks(body.join("\n"))}
+            </div>
+          );
+        })}
+      </>
+    ),
   };
 });
+
+const installedCommands = `npm exec -- sato docs Combobox
+npm exec -- sato search "allow custom city"
+npm exec -- sato check colors src/App.tsx`;
+const installedIntro = "Run the Sato CLI from an app with sato-ui installed. It reads the installed catalog and works offline.";
+
+const developmentCommands = `npm ci
+npm run dev
+npm run typecheck
+npm test`;
+const buildCommands = `npm run build             # library output in dist/
+npm run build:playground  # static site in dist-playground/
+npm pack --dry-run        # list package contents
+npm pack                  # create sato-ui-${version}.tgz`;
+const developmentIntro = "Run these npm commands from the Sato UI repository. Use Node.js 24.15 or newer in the Node 24 LTS line for development and tests.";
+const developmentServer = "The development server runs the Playground with live examples.";
+const dependencyLicenses = "Dependencies such as Base UI, Remix Icon, and Tiptap are distributed under their own licenses. See the license files in the installed packages.";
+
+const installSkill = "npx skills add FaHadiiii/sato-ui --skill sato-ui";
+const skillSource = "skills/sato-ui/SKILL.md";
+const skillExamples = `npm exec -- sato search "allow custom city"
+npm exec -- sato docs Autocomplete
+npm exec -- sato check colors src/App.tsx`;
+const skillIntro = "Use the Sato UI skill in a coding agent when building or reviewing an interface with Sato components. It guides component choice, composition, and review using the app’s installed Sato catalog.";
+const skillExampleIntro = "For a city picker that accepts custom values, look up Autocomplete. After editing, check the changed UI files for undefined Sato color utilities.";
+const shellBlock = (source: string) => `\x60\x60\x60sh\n${source}\n\x60\x60\x60`;
 
 export const documentationPages: readonly DocumentationPage[] = [
   {
@@ -42,6 +100,10 @@ export const documentationPages: readonly DocumentationPage[] = [
     name: "Installation",
     Icon: RiDownload2Line,
     description: "Add Sato UI to a React app and load its styles.",
+    markdown: gettingStarted
+      .replace("../src/styles/styles.css", repository.url.replace(/^git\+/, "").replace(/\.git$/, "") + "/blob/main/src/styles/styles.css")
+      .replace("../CHANGELOG.md", new URL("markdown/changelog.md", homepage).href)
+      .replace("../LICENSE", new URL("markdown/licensing.md", homepage).href),
     sections: [
       {
         id: "install-package",
@@ -87,18 +149,38 @@ export function ProjectActions() {
     name: "CLI",
     Icon: RiTerminalBoxLine,
     description: "Use npm to run, check, build, and package Sato UI from the terminal.",
+    markdown: [
+      "# CLI",
+      "## Installed CLI",
+      installedIntro,
+      `\x60\x60\x60sh\n${installedCommands}\n\x60\x60\x60`,
+      "## Development",
+      developmentIntro,
+      `\x60\x60\x60sh\n${developmentCommands}\n\x60\x60\x60`,
+      developmentServer,
+      "## Build and package",
+      `\x60\x60\x60sh\n${buildCommands}\n\x60\x60\x60`,
+      "The package build runs before publishing or packing.",
+    ].join("\n\n"),
     sections: [
+      {
+        id: "installed-cli",
+        label: "Installed CLI",
+        content: (
+          <>
+            <p>{installedIntro}</p>
+            <CodeHighlighted copyable code={installedCommands} />
+          </>
+        ),
+      },
       {
         id: "development",
         label: "Development",
         content: (
           <>
-            <p>Run these npm commands from the Sato UI repository. Use Node.js 24.15 or newer in the Node 24 LTS line for development and tests.</p>
-            <CodeHighlighted copyable code={`npm ci
-npm run dev
-npm run typecheck
-npm test`} />
-            <p>The development server runs the Playground with live examples.</p>
+            <p>{developmentIntro}</p>
+            <CodeHighlighted copyable code={developmentCommands} />
+            <p>{developmentServer}</p>
           </>
         ),
       },
@@ -107,10 +189,7 @@ npm test`} />
         label: "Build and package",
         content: (
           <>
-            <CodeHighlighted copyable code={`npm run build             # library output in dist/
-npm run build:playground  # static site in dist-playground/
-npm pack --dry-run        # list package contents
-npm pack                  # create sato-ui-${version}.tgz`} />
+            <CodeHighlighted copyable code={buildCommands} />
             <p><code>npm pack</code> builds the library first. See <Link href="#/installation" variant="subtle">Installation</Link> for adding the package to an app.</p>
           </>
         ),
@@ -118,10 +197,52 @@ npm pack                  # create sato-ui-${version}.tgz`} />
     ],
   },
   {
+    href: "#/skill",
+    name: "Design skill",
+    Icon: RiBookOpenLine,
+    description: "Guide coding agents through component selection and UI review.",
+    markdown: [
+      "# Sato UI design skill",
+      skillIntro,
+      "## Install the skill",
+      shellBlock(installSkill),
+      `[Read SKILL.md](${new URL(skillSource, homepage).href})`,
+      "## Example workflow",
+      skillExampleIntro,
+      shellBlock(skillExamples),
+      designPrinciplesMarkdown,
+    ].join("\n\n"),
+    sections: [
+      {
+        id: "install-skill",
+        label: "Install the skill",
+        content: (
+          <>
+            <p>{skillIntro}</p>
+            <CodeHighlighted copyable code={installSkill} />
+            <Link href={`./${skillSource}`} variant="subtle">Read SKILL.md</Link>
+          </>
+        ),
+      },
+      {
+        id: "skill-example",
+        label: "Example workflow",
+        content: (
+          <>
+            <p>{skillExampleIntro}</p>
+            <CodeHighlighted copyable code={skillExamples} />
+          </>
+        ),
+      },
+      ...designPrincipleSections,
+    ],
+  },
+  {
     href: "#/changelog",
     name: "Changelog",
     Icon: RiHistoryLine,
     description: "Release notes for Sato UI.",
+    markdown: changelog,
     sections: releases,
   },
   {
@@ -129,6 +250,7 @@ npm pack                  # create sato-ui-${version}.tgz`} />
     name: "Licensing",
     Icon: RiFileShield2Line,
     description: "License information for Sato UI and its dependencies.",
+    markdown: `# Licensing\n\n${license.trim()}\n\n## Dependency licenses\n\n${dependencyLicenses}\n`,
     sections: [
       {
         id: "mit-license",
@@ -140,7 +262,7 @@ npm pack                  # create sato-ui-${version}.tgz`} />
       {
         id: "dependency-licenses",
         label: "Dependency licenses",
-        content: <p>Dependencies such as Base UI, Remix Icon, and Tiptap are distributed under their own licenses. See the license files in the installed packages.</p>,
+        content: <p>{dependencyLicenses}</p>,
       },
     ],
   },
