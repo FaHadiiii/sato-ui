@@ -1,13 +1,24 @@
 import skill from "../skills/sato-ui/SKILL.md?raw";
 import skillPrinciples from "../skills/sato-ui/references/design-principles.md?raw";
 import { description, homepage } from "../package.json";
-import { componentExample, componentGroups, componentUrl } from "./component-data";
+import { backgroundDoc, componentExample, componentGroups, componentUrl } from "./component-data";
 import { componentExamples } from "./component-examples";
 import { componentMarkdown } from "./component-markdown";
+import { appShellPages } from "./app-shell-preview";
+import { authLayouts, authSourceFiles } from "./auth-block";
 import { documentationPages } from "./documentation-pages";
 
+function blockMarkdown(title: string, description: string, usage: string, files: readonly { name: string; source: string }[]) {
+  return [
+    `# ${title}`,
+    description,
+    usage,
+    ...files.map(({ name, source }) => `## ${name}\n\n\`\`\`tsx\n${source.trimEnd()}\n\`\`\``),
+  ].join("\n\n");
+}
+
 export const markdownPages = new Map([
-  ...componentGroups.flatMap(({ name: group, components }) => components.map((component) => {
+  ...[...componentGroups, { name: "Background", components: [backgroundDoc] }].flatMap(({ name: group, components }) => components.map((component) => {
     const route = componentUrl(component.name);
     return {
       route,
@@ -21,6 +32,28 @@ export const markdownPages = new Map([
       }),
     };
   })),
+  ...appShellPages.map(({ href, label, description, preview, source }) => {
+    const title = `App Shell · ${label}`;
+    return {
+      route: href,
+      title,
+      group: "Blocks",
+      markdown: blockMarkdown(title, description, "Supply your app’s navigation, brand, and content.", [
+        { name: `${preview}.tsx`, source },
+      ]),
+    };
+  }),
+  ...authLayouts.map(({ href, id, label, description }) => {
+    const title = `Auth · ${label}`;
+    return {
+      route: href,
+      title,
+      group: "Blocks",
+      markdown: blockMarkdown(title, description,
+        `Save the shared layout and the form you need in the same directory, then set \`layout="${id}"\` on the form.`,
+        authSourceFiles),
+    };
+  }),
   ...documentationPages.map(({ href, name, markdown }) => ({
     route: href,
     title: name,
@@ -52,6 +85,11 @@ const llmsIndex = [
   docLink("Find a recipe by task", "component-catalog.md#find-a-recipe-by-task"),
   docLink("Choose a component", "component-catalog.md#choose-a-component"),
   docLink("Machine-readable catalog", "component-catalog.json"),
+  ...pages.filter(({ group }) => group === "Background").map(({ title, path }) => docLink(title, path)),
+  "",
+  "## Blocks",
+  "",
+  ...pages.filter(({ group }) => group === "Blocks").map(({ title, path }) => docLink(title, path)),
   ...componentGroups.flatMap(({ name }) => [
     "",
     `## ${name} components`,

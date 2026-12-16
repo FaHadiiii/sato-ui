@@ -143,3 +143,94 @@ it("links each project guide from the root sidebar", async () => {
     expect(entry).toHaveAttribute("aria-current", "page");
   }
 });
+
+it("opens the App Shell preview and source", async () => {
+  const user = userEvent.setup();
+  render(<App />);
+
+  const navigation = within(screen.getByRole("navigation", { name: "Playground navigation" }));
+  expect(navigation.getByRole("button", { name: "App Shell" })).toHaveAttribute("aria-expanded", "true");
+  const sidebarLayout = navigation.getByRole("link", { name: "Sidebar layout" });
+  await user.click(sidebarLayout);
+
+  expect(await screen.findByRole("heading", { name: "App Shell", level: 1 })).toBeInTheDocument();
+  expect(within(screen.getByRole("group", { name: "Documentation page actions" })).getByRole("button", { name: "Copy Page" })).toBeInTheDocument();
+  const preview = within(screen.getByRole("region", { name: "Preview" }));
+  const frame = preview.getByTitle("App Shell desktop preview");
+  expect(frame).toHaveAttribute("src", "?preview=app-shell");
+  expect(frame).toHaveStyle({ width: "1440px", height: "900px" });
+  await user.click(preview.getByRole("tab", { name: "Tablet" }));
+  expect(frame).toHaveStyle({ width: "1024px", height: "768px" });
+  await user.click(preview.getByRole("tab", { name: "Mobile" }));
+  expect(frame).toHaveStyle({ width: "390px", height: "844px" });
+  expect(preview.getByRole("tab", { name: "Mobile" })).toHaveAttribute("aria-selected", "true");
+  const source = within(screen.getByRole("region", { name: "Source" }));
+  expect(source.getByRole("button", { name: /copy/i })).toBeInTheDocument();
+  expect(screen.getByRole("region", { name: "Source" }).querySelector("pre")).toHaveTextContent("export function AppShell");
+  const topNavigation = navigation.getByRole("link", { name: "Top navigation" });
+  await user.click(topNavigation);
+  expect(await navigation.findByRole("link", { name: "Top navigation", current: "page" })).toBe(topNavigation);
+  expect(frame).toHaveAttribute("src", "?preview=top-navigation-app-shell");
+  expect(frame).toHaveStyle({ width: "390px", height: "844px" });
+  expect(screen.getByRole("region", { name: "Source" }).querySelector("pre")).toHaveTextContent("export function TopNavigationAppShell");
+});
+
+it("opens Auth layouts and switches preview devices and source files", async () => {
+  const user = userEvent.setup();
+  render(<App />);
+
+  const navigation = within(screen.getByRole("navigation", { name: "Playground navigation" }));
+  await user.click(navigation.getByRole("link", { name: "Split centered card" }));
+  expect(await screen.findByRole("heading", { name: "Split centered card", level: 1 })).toBeInTheDocument();
+  expect(within(screen.getByRole("group", { name: "Documentation page actions" })).getByRole("button", { name: "Copy Page" })).toBeInTheDocument();
+  const preview = within(screen.getByRole("region", { name: "Preview" }));
+  const frame = preview.getByTitle("Sign in desktop preview");
+  expect(frame).toHaveAttribute("src", "?preview=auth/sign-in/split-card");
+  await user.click(preview.getByRole("tab", { name: "Mobile" }));
+
+  expect(screen.queryByRole("tablist", { name: "Auth form" })).not.toBeInTheDocument();
+  expect(preview.getByTitle("Sign in mobile preview")).toBe(frame);
+  expect(frame).toHaveStyle({ width: "390px", height: "844px" });
+  const source = screen.getByRole("region", { name: "Source" });
+  expect(source.querySelector("pre")).toHaveTextContent("export function SignIn");
+  await user.click(within(source).getByRole("button", { name: "auth-layout.tsx" }));
+  expect(source.querySelector("pre")).toHaveTextContent("export function AuthLayout");
+});
+
+it("shows all Background patterns and switches their usage files", async () => {
+  const user = userEvent.setup();
+  window.history.replaceState(null, "", componentUrl("Background"));
+  render(<App />);
+
+  const navigation = within(screen.getByRole("navigation", { name: "Playground navigation" }));
+  const link = navigation.getByRole("link", { name: "Background" });
+  expect(link).toHaveAttribute("href", "#/background");
+  expect(link.closest(".sato-sidebar-tree")).toBeNull();
+  const preview = screen.getByRole("heading", { name: "Preview" }).closest("#preview")!;
+  expect(preview.querySelectorAll("canvas")).toHaveLength(3);
+  const usage = screen.getByRole("region", { name: "Usage" });
+  await user.click(within(usage).getByRole("button", { name: "waves.tsx" }));
+  expect(usage.querySelector("pre")).toHaveTextContent('variant="waves"');
+});
+
+it("passes the published documentation context to both chat actions", async () => {
+  const user = userEvent.setup();
+  const open = vi.spyOn(window, "open").mockImplementation(() => null);
+  window.history.replaceState(null, "", componentUrl("File Uploader"));
+  render(<App />);
+
+  const actions = within(screen.getByRole("group", { name: "Documentation page actions" }));
+  await user.click(actions.getByRole("button", { name: "More page actions" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Open in Claude" }));
+  const claudeUrl = new URL(String(open.mock.calls[0][0]));
+  expect(claudeUrl.origin).toBe("https://claude.ai");
+  const prompt = claudeUrl.searchParams.get("q")!;
+  expect(prompt).toContain("File Uploader");
+  expect(prompt).toContain("/markdown/components/file-uploader.md");
+
+  await user.click(actions.getByRole("button", { name: "More page actions" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Open in ChatGPT" }));
+  const chatgptUrl = new URL(String(open.mock.calls[1][0]));
+  expect(chatgptUrl.origin).toBe("https://chatgpt.com");
+  expect(chatgptUrl.searchParams.get("q")).toBe(prompt);
+});

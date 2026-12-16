@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { componentExample, componentGroups, componentUrl, slug } from "../playground/component-data.ts";
+import { backgroundDoc, componentExample, componentGroups, componentUrl, slug } from "../playground/component-data.ts";
 import { componentMarkdown } from "../playground/component-markdown.ts";
 import * as publicApi from "../dist/index.js";
 
@@ -10,7 +10,7 @@ const root = new URL("../", import.meta.url);
 const read = (path) => readFile(new URL(path, root), "utf8");
 const write = (path, content) => writeFile(new URL(path, root), content);
 const { name, version, homepage } = JSON.parse(await read("package.json"));
-const entries = componentGroups.flatMap(({ components }) => components);
+const entries = [...componentGroups.flatMap(({ components }) => components), backgroundDoc];
 const components = entries.map((entry) => {
   const { name } = entry;
   const exports = entry.exports.split(",").map((symbol) => symbol.trim());
@@ -36,7 +36,7 @@ try {
   await Promise.all([
     writeFile(join(snippetDir, "tsconfig.json"), JSON.stringify({
       extends: "../../tsconfig.json",
-      compilerOptions: { noUnusedLocals: false },
+      compilerOptions: { noUnusedLocals: false, paths: {} },
       include: ["*.tsx"],
     })),
     ...components.map(({ name, example }) =>
@@ -69,6 +69,31 @@ const recipes = await Promise.all(
       title: "Project list with loading and empty states",
       file: "project-list.tsx",
       tasks: ["Show loading, empty, and populated project lists with row actions"],
+    },
+    {
+      title: "App Shell block",
+      file: "app-shell.tsx",
+      tasks: ["Build an app shell with an inset desktop sidebar and a mobile navigation sheet"],
+    },
+    {
+      title: "Top navigation App Shell block",
+      file: "top-navigation-app-shell.tsx",
+      tasks: ["Build an app shell with horizontal workspace navigation and an optional supporting column"],
+    },
+    {
+      title: "Auth layout options",
+      file: "auth-layout.tsx",
+      tasks: ["Choose a centered card, a split panel, or a split centered card for an authentication form"],
+    },
+    {
+      title: "Sign-in block",
+      file: "sign-in.tsx",
+      tasks: ["Build a sign-in form with an email address and password"],
+    },
+    {
+      title: "Sign-up block",
+      file: "sign-up.tsx",
+      tasks: ["Build a sign-up form with a name, email address, and password"],
     },
     {
       title: "Project management workflow",

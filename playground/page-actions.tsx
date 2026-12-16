@@ -2,15 +2,21 @@ import { RiArrowDownSLine, RiClaudeFill, RiLink, RiMarkdownLine, RiOpenaiFill } 
 import { Button, ButtonGroup, DropdownMenu, DropdownMenuItem, DropdownMenuSeparator } from "../src";
 import { CopyFeedbackIcon, useCopyFeedback } from "../src/lib/copy-action";
 
-export function PageActions({ markdown, markdownUrl, pageUrl }: {
+export function PageActions({ markdown, markdownUrl, pageUrl, referenceUrl, title }: {
   markdown: string;
   markdownUrl: string;
   pageUrl: string;
+  referenceUrl: string;
+  title: string;
 }) {
   const { state, copy } = useCopyFeedback(pageUrl);
 
-  function openChat(url: string) {
-    window.open(url, "_blank", "noopener,noreferrer");
+  const prompt = `Read the Sato UI documentation for "${title}" at ${referenceUrl} so you can answer questions about it.`;
+
+  function openChat(destination: string) {
+    const url = new URL(destination);
+    url.searchParams.set("q", prompt);
+    window.open(url.href, "_blank", "noopener,noreferrer");
   }
 
   return (

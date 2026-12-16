@@ -9,6 +9,8 @@ export {
 } from "./components/combobox";
 export { Field, type FieldProps } from "./components/field";
 export { Input, inputClassName, type InputProps } from "./components/input";
+export * from "./components/file-picker";
+export * from "./components/file-uploader";
 export { InputArea, type InputAreaProps } from "./components/input-area";
 export { InputGroup, InputGroupTrigger, type InputGroupProps, type InputGroupTriggerProps } from "./components/input-group";
 export {
@@ -59,7 +61,11 @@ export * from "./components/command-palette";
 export * from "./components/slider";
 export * from "./components/date-picker";
 export * from "./components/sidebar";
+export * from "./components/navbar";
+export * from "./components/stepper";
 export * from "./components/card";
+export * from "./components/bento";
+export * from "./components/background";
 export * from "./components/chart";
 export * from "./components/table";
 export * from "./components/kbd";

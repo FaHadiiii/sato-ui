@@ -146,6 +146,43 @@
   --shadow-sato-card: var(--sato-shadow-card);
 }
 
+@property --sidebar-fade-top {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --sidebar-fade-bottom {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes sidebar-fade-top {
+  from { --sidebar-fade-top: 0px; }
+  to { --sidebar-fade-top: 12px; }
+}
+
+@keyframes sidebar-fade-bottom {
+  from { --sidebar-fade-bottom: 12px; }
+  to { --sidebar-fade-bottom: 0px; }
+}
+
+@supports (animation-timeline: scroll()) {
+  nav > [data-slot="sidebar-content"] {
+    mask-image: linear-gradient(
+      to bottom,
+      transparent,
+      black var(--sidebar-fade-top),
+      black calc(100% - var(--sidebar-fade-bottom)),
+      transparent
+    );
+    animation: sidebar-fade-top linear both, sidebar-fade-bottom linear both;
+    animation-timeline: scroll(self block);
+    animation-range: 0px 12px, calc(100% - 12px) 100%;
+  }
+}
+
 /* Align the guide and elbow on a shared dot at the start of the bend. */
 .sato-sidebar-tree > li::before,
 .sato-sidebar-tree > li::after {

@@ -1,6 +1,6 @@
 import * as React from "react";
 import { RiFileList3Line, RiPaletteLine } from "@remixicon/react";
-import { RiAddLine, RiArrowDownSLine, RiFolderOpenLine, RiGlobalLine, RiMenuLine, RiSearchLine, RiSettings3Line } from "@remixicon/react";
+import { RiAddLine, RiArrowDownSLine, RiFolderOpenLine, RiGithubFill, RiGlobalLine, RiLayoutGridLine, RiSearchLine, RiSettings3Line } from "@remixicon/react";
 import {
   Autocomplete,
   Avatar,
@@ -50,6 +50,7 @@ import {
   Checkbox,
   Combobox,
   Field,
+  FilePicker,
   Input,
   InputArea,
   InputGroup,
@@ -63,19 +64,27 @@ import {
   Switch,
   Tabs,
   WysiwygContent,
-  WysiwygEditor,
+  Wysiwyg,
   WysiwygToolbar,
   WysiwygToolbarButton,
 } from "../src";
-import { version } from "../package.json";
+import { homepage, repository, version } from "../package.json";
 import { tokenGroups } from "./token-data";
 
-import { componentExample, componentGroups, componentUrl, sectionUrl, slug, type ComponentDoc, type ComponentName } from "./component-data";
+import { backgroundDoc, backgroundUrl, componentExample, componentGroups, componentUrl, sectionUrl, slug, type ComponentDoc, type ComponentName } from "./component-data";
 
 import { componentExamples } from "./component-examples";
 import { Documentation, documentationPages } from "./documentation-pages";
 import { markdownPages } from "./markdown-pages";
 import { PageActions } from "./page-actions";
+import { AppShell } from "../docs/recipes/app-shell";
+import { AppShellBlock, appShellPages, appShellRoute } from "./app-shell-preview";
+import { BackgroundPreview, BackgroundUsage } from "./background-reference";
+import { FileUploaderExample } from "./file-uploader-example";
+import { StepperExample } from "./stepper-example";
+import { BentoExample } from "./bento-example";
+import { NavbarExample } from "./navbar-example";
+import { AuthBlock, authLayouts, authPages } from "./auth-block";
 
 const DemoFilter = React.createContext<{ section?: string; component?: string }>({});
 
@@ -83,7 +92,7 @@ function Tile({ title, children }: { title: string; children: React.ReactNode })
   const { component } = React.useContext(DemoFilter);
   if (component && component !== title) return null;
   return (
-    <section className="flex min-h-64 flex-col gap-4 border-e-2 border-b-2 border-dotted border-sato-line p-5">
+    <section className={`flex min-h-64 min-w-0 flex-col gap-4 border-dotted border-sato-line p-5 ${title === "Navbar" || title === "Bento" ? "col-span-full" : ""}`}>
       <h2 className="text-sm text-sato-ink-subtle">{component ? "Preview" : <Link href={componentUrl(title)} variant="subtle">{title}</Link>}</h2>
       <div className="flex flex-1 items-center justify-center">{children}</div>
     </section>
@@ -107,7 +116,7 @@ function Category({
         {!filter.section && <h2 className="text-sm font-medium text-sato-ink-strong"><Link href={sectionUrl(title)} variant="subtle">{title}</Link></h2>}
         {!filter.section && description && <p className="text-sm text-sato-ink-subtle">{description}</p>}
       </div>
-      <div className="overflow-hidden rounded-sato-card border-s-2 border-dotted border-sato-line">
+      <div className="overflow-hidden rounded-sato-card border-2 border-dotted border-sato-line">
         <div className={`preview-grid grid grid-cols-1 ${filter.component ? "" : "preview-grid-multi md:grid-cols-2 xl:grid-cols-3"}`}>{children}</div>
       </div>
     </section>
@@ -246,7 +255,7 @@ function ComponentsPage() {
   const [page, setPage] = React.useState(1);
   const [lastCommand, setLastCommand] = React.useState("");
   const [bookmarked, setBookmarked] = React.useState(false);
-  const previews: Record<ComponentName, React.ReactNode> = {
+  const previews: Record<Exclude<ComponentName, "Background">, React.ReactNode> = {
     Button: (
         <div className="flex flex-col items-center gap-2.5">
           <Button variant="secondary">
@@ -289,6 +298,8 @@ function ComponentsPage() {
           <Input id="playground-project" placeholder="Sato UI" />
         </div>
     ),
+    "File Picker": <Field label="Attachment"><FilePicker accept="image/*,.pdf" /></Field>,
+    "File Uploader": <FileUploaderExample />,
     Input: (
         <div className="grid w-64 gap-2.5">
           <Field label="Project name" description="Used in URLs.">
@@ -302,8 +313,8 @@ function ComponentsPage() {
           <InputArea placeholder="Write a note..." />
         </div>
     ),
-    "WYSIWYG Editor": (
-      <WysiwygEditor
+    "WYSIWYG": (
+      <Wysiwyg
         aria-label="Project notes"
         defaultValue="<p>Draft your <strong>project notes</strong> here.</p>"
         placeholder="Write your project notes…"
@@ -320,7 +331,7 @@ function ComponentsPage() {
             <WysiwygContent />
           </>
         )}
-      </WysiwygEditor>
+      </Wysiwyg>
     ),
     "Input Group": (
         <div className="grid w-64 gap-2.5">
@@ -430,6 +441,8 @@ function ComponentsPage() {
     ),
     Breadcrumbs: <Breadcrumbs items={[{ label: "Navigation", href: sectionUrl("Navigation") }, { label: "Breadcrumbs" }]} />,
     Pagination: <Pagination page={page} pageCount={12} onPageChange={setPage} />,
+    Stepper: <StepperExample />,
+    Navbar: <NavbarExample logoSrc={new URL("../public/sato.svg", import.meta.url).href} />,
     Sidebar: (
         <Sidebar aria-label="Example sidebar" variant="floating" className="w-48">
           <SidebarGroup label="Components" collapsible>
@@ -524,6 +537,7 @@ function ComponentsPage() {
           </div>
         </div>
     ),
+    Bento: <BentoExample />,
     Card: (
       <Card variant="layered" heading="Projects" description="Studio workspace" className="w-full max-w-lg">
         <strong>3 active projects</strong>
@@ -617,8 +631,22 @@ function ColorsPage() {
 const topNavigation = [
   { name: "Playground", href: "#/playground", Icon: RiFileList3Line },
   { name: "Colors", href: "#/colors", Icon: RiPaletteLine },
+  { name: backgroundDoc.name, href: backgroundUrl, Icon: RiLayoutGridLine },
   ...documentationPages,
 ];
+
+function RepositoryVersion() {
+  return (
+    <div className="flex items-center gap-3 text-sm text-sato-ink-subtle">
+      <Link href={repository.url.replace(/^git\+/, "").replace(/\.git$/, "")} target="_blank" rel="noopener noreferrer"
+        aria-label="Sato UI on GitHub" variant="subtle" className="inline-flex items-center justify-center p-1">
+        <RiGithubFill aria-hidden="true" className="size-4" />
+      </Link>
+      <span aria-hidden="true" className="h-4 w-px bg-sato-line" />
+      <span><span className="font-medium text-sato-ink">Sato UI</span> v{version}</span>
+    </div>
+  );
+}
 
 function PlaygroundNavigation({ route, onNavigate, className, desktop }: {
   route: string;
@@ -632,9 +660,7 @@ function PlaygroundNavigation({ route, onNavigate, className, desktop }: {
       collapsible={desktop}
       peekable={desktop}
       containerClassName={desktop ? className : undefined}
-      className={`playground-sidebar [&>[data-slot=sidebar-header]]:border-b-0 [&>[data-slot=sidebar-footer]]:border-t-0 ${
-        desktop ? "rounded-none bg-sato-canvas data-[state=peeking]:bg-sato-base" : className ?? ""
-      }`}
+      className={desktop ? "rounded-none bg-sato-canvas data-[state=peeking]:bg-sato-base" : className}
       header={
         <Link href="#/playground" variant="subtle" className="flex items-center gap-2 pt-2 font-semibold text-sato-ink-strong group-data-[state=collapsed]/sidebar:justify-center" onClick={onNavigate}>
           <img src={new URL("../public/sato.svg", import.meta.url).href} alt="" width={20} height={20}
@@ -642,15 +668,34 @@ function PlaygroundNavigation({ route, onNavigate, className, desktop }: {
           <span className="group-data-[state=collapsed]/sidebar:sr-only">Sato UI</span>
         </Link>
       }
-      footer={desktop ? undefined : (
-        <span className="block px-2 py-1 text-sm text-sato-ink-subtle">
-          <span className="font-medium text-sato-ink">Sato UI</span> v{version}
-        </span>
-      )}>
+      footer={desktop ? undefined : <RepositoryVersion />}>
       <SidebarGroup>
         {topNavigation.map(({ name, href, Icon }) => (
           <SidebarItem key={href} icon={<Icon />} href={href} active={route === href} onClick={onNavigate}>{name}</SidebarItem>
         ))}
+      </SidebarGroup>
+      <SidebarGroup label={<span className="group-data-[state=collapsed]/sidebar:sr-only">Blocks</span>}>
+        <SidebarGroup label="App Shell" icon={<RiFolderOpenLine />} collapsible>
+          <SidebarTree>
+            {appShellPages.map(({ href, label }, index) => (
+              <li key={href}>
+                <SidebarItem href={href} active={route === href || (index === 0 && route === appShellRoute)} onClick={onNavigate}>
+                  {label}
+                </SidebarItem>
+              </li>
+            ))}
+          </SidebarTree>
+        </SidebarGroup>
+        <SidebarGroup label="Auth" icon={<RiFolderOpenLine />} collapsible>
+          <SidebarTree>
+            {authLayouts.map(({ id, href, label }) => (
+              <li key={id}>
+                <SidebarItem href={href} active={route === href || authPages.some((page) =>
+                  page.id === id && (route === page.href || route === page.alias))} onClick={onNavigate}>{label}</SidebarItem>
+              </li>
+            ))}
+          </SidebarTree>
+        </SidebarGroup>
       </SidebarGroup>
       <SidebarGroup label={<span className="group-data-[state=collapsed]/sidebar:sr-only">Components</span>}>
         {componentGroups.map((group) => (
@@ -668,33 +713,42 @@ function PlaygroundNavigation({ route, onNavigate, className, desktop }: {
   );
 }
 
-function ReferencePage({ component, section }: { component: ComponentDoc<ComponentName>; section: string }) {
+function ReferencePage({ component, section }: { component: ComponentDoc<ComponentName>; section?: string }) {
   const example = componentExample(component);
   return (
     <div className="grid gap-7">
-      <div id="preview" tabIndex={-1} className="grid gap-2 scroll-mt-6">
-        <DemoFilter.Provider value={{ section, component: component.name }}><ComponentsPage /></DemoFilter.Provider>
-        {component.name === "Table" && <p className="text-sm text-sato-ink-subtle">The preview uses static rows. The usage example connects the same table styling to a TanStack v8 instance.</p>}
-      </div>
-      <section aria-labelledby="usage-heading" className="grid min-w-0 gap-2">
-        <h2 id="usage-heading" tabIndex={-1} className="scroll-mt-6 font-medium text-sato-ink-strong">Usage</h2>
-        <CodeHighlighted code={example} language="typescript" copyable />
-      </section>
-      <section aria-labelledby="examples" className="grid min-w-0 gap-6">
-        <h2 id="examples" tabIndex={-1} className="scroll-mt-6 font-medium text-sato-ink-strong">Examples</h2>
-        {componentExamples[component.name].map(({ title, description, preview, code }) => (
-          <section key={title} aria-labelledby={slug(title)} className="grid min-w-0 gap-3">
-            <div className="grid gap-1">
-              <h3 id={slug(title)} tabIndex={-1} className="scroll-mt-6 font-medium text-sato-ink-strong">{title}</h3>
-              <p className="max-w-2xl text-sm text-sato-ink-subtle">{description}</p>
-            </div>
-            <div className="grid min-h-32 min-w-0 place-items-center rounded-sato-card border-2 border-dotted border-sato-line p-4 sm:p-6">
-              {preview}
-            </div>
-            <CodeHighlighted code={code} language="typescript" copyable />
+      {component.name === "Background" ? (
+        <>
+          <BackgroundPreview />
+          <BackgroundUsage />
+        </>
+      ) : (
+        <>
+          <div id="preview" tabIndex={-1} className="grid gap-2 scroll-mt-6">
+            <DemoFilter.Provider value={{ section, component: component.name }}><ComponentsPage /></DemoFilter.Provider>
+            {component.name === "Table" && <p className="text-sm text-sato-ink-subtle">The preview uses static rows. The usage example connects the same table styling to a TanStack v8 instance.</p>}
+          </div>
+          <section aria-labelledby="usage-heading" className="grid min-w-0 gap-2">
+            <h2 id="usage-heading" tabIndex={-1} className="scroll-mt-6 font-medium text-sato-ink-strong">Usage</h2>
+            <CodeHighlighted code={example} language="typescript" copyable />
           </section>
-        ))}
-      </section>
+          <section aria-labelledby="examples" className="grid min-w-0 gap-6">
+            <h2 id="examples" tabIndex={-1} className="scroll-mt-6 font-medium text-sato-ink-strong">Examples</h2>
+            {componentExamples[component.name].map(({ title, description, preview, code }) => (
+              <section key={title} aria-labelledby={slug(title)} className="grid min-w-0 gap-3">
+                <div className="grid gap-1">
+                  <h3 id={slug(title)} tabIndex={-1} className="scroll-mt-6 font-medium text-sato-ink-strong">{title}</h3>
+                  <p className="max-w-2xl text-sm text-sato-ink-subtle">{description}</p>
+                </div>
+                <div className="grid min-h-32 min-w-0 place-items-center rounded-sato-card border-2 border-dotted border-sato-line p-4 sm:p-6">
+                  {preview}
+                </div>
+                <CodeHighlighted code={code} language="typescript" copyable />
+              </section>
+            ))}
+          </section>
+        </>
+      )}
       <section aria-labelledby="parameters-heading" className="grid min-w-0 gap-2">
         <h2 id="parameters-heading" tabIndex={-1} className="scroll-mt-6 font-medium text-sato-ink-strong">Parameters</h2>
         <Table aria-labelledby="parameters-heading" density="compact">
@@ -714,7 +768,8 @@ function ReferencePage({ component, section }: { component: ComponentDoc<Compone
 function getRoute() {
   const hash = window.location.hash;
   const [path, fragment] = hash.slice(1).split("#", 2);
-  const legacyRoute = path === "/sidebar" ? componentUrl("Sidebar")
+  const legacyRoute = path === "/components/background" ? backgroundUrl
+    : path === "/sidebar" ? componentUrl("Sidebar")
     : path === "/sections/navigation-and-display" ? sectionUrl("Navigation")
     : undefined;
   if (legacyRoute) {
@@ -722,6 +777,7 @@ function getRoute() {
     return target ? legacyRoute + "#" + target : legacyRoute;
   }
   if (hash === "#colors") return "#/colors";
+  if (path === "/components/wysiwyg-editor") return "#/components/wysiwyg" + (fragment ? "#" + (fragment === "variants" ? "examples" : fragment) : "");
   if (path.startsWith("/components/") && fragment === "variants") return "#" + path + "#examples";
   return hash.startsWith("#/") ? hash : "#/playground";
 }
@@ -871,7 +927,6 @@ export function App() {
   const [locationHash, setLocationHash] = React.useState(getRoute);
   const [routePath, sectionId] = locationHash.slice(1).split("#", 2);
   const currentRoute = "#" + routePath;
-  const [navigationOpen, setNavigationOpen] = React.useState(false);
   const pagePanel = React.useRef<HTMLElement>(null);
 
   React.useEffect(() => {
@@ -895,22 +950,29 @@ export function App() {
 
   const group = componentGroups.find((item) =>
     currentRoute === sectionUrl(item.name) || item.components.some(({ name }) => currentRoute === componentUrl(name)));
-  const component = group?.components.find(({ name }) => currentRoute === componentUrl(name));
+  const component = currentRoute === backgroundUrl ? backgroundDoc
+    : group?.components.find(({ name }) => currentRoute === componentUrl(name));
+  const appShell = appShellPages.find(({ href }) => currentRoute === href)
+    ?? (currentRoute === appShellRoute ? appShellPages[0] : undefined);
+  const legacyAuth = authPages.find(({ href, alias }) => currentRoute === href || currentRoute === alias);
+  const auth = authLayouts.find(({ href, id }) => currentRoute === href || id === legacyAuth?.id);
   const colors = currentRoute === "#/colors";
   const playground = currentRoute === "#/playground";
   const documentation = documentationPages.find(({ href }) => href === currentRoute);
-  const title = component?.name ?? group?.name ?? documentation?.name ?? (colors ? "Colors" : playground ? "Playground" : "Page not found");
-  const description = component?.description ?? group?.description ?? documentation?.description;
+  const title = component?.name ?? group?.name ?? documentation?.name ?? auth?.label ?? (appShell ? "App Shell" : colors ? "Colors" : playground ? "Playground" : "Page not found");
+  const description = component?.description ?? group?.description ?? documentation?.description ?? auth?.description
+    ?? (appShell ? "Responsive layouts with sidebar or top navigation." : undefined);
   const pageUrl = new URL(window.location.href);
   const markdownMode = pageUrl.searchParams.get("format") === "markdown";
   pageUrl.searchParams.delete("format");
-  pageUrl.hash = currentRoute;
-  const markdownPage = markdownPages.get(currentRoute);
+  const markdownRoute = appShell?.href ?? auth?.href ?? currentRoute;
+  pageUrl.hash = markdownRoute;
+  const markdownPage = markdownPages.get(markdownRoute);
   const sections = component
     ? [
       { id: "preview", label: "Preview" },
       { id: "usage-heading", label: "Usage" },
-      { id: "examples", label: "Examples", children: componentExamples[component.name].map(({ title }) => ({ id: slug(title), label: title })) },
+      ...(component.name === "Background" ? [] : [{ id: "examples", label: "Examples", children: componentExamples[component.name].map(({ title }) => ({ id: slug(title), label: title })) }]),
       { id: "parameters-heading", label: "Parameters" },
     ]
     : group
@@ -932,94 +994,66 @@ export function App() {
   }
 
   return (
-    <div className="fixed inset-0 grid overflow-clip md:grid-cols-[auto_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)] md:gap-2 md:py-2 md:pe-2">
-      <PlaygroundNavigation route={currentRoute} desktop className="hidden md:z-40 md:block" />
-      <div className="flex min-h-0 min-w-0 flex-col bg-sato-base md:rounded-sato-card md:border md:border-sato-hairline">
-        <header className="relative z-10 shrink-0 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-5 after:bg-gradient-to-b after:from-sato-base after:to-transparent after:content-['']">
-          <div className="overflow-hidden [scrollbar-gutter:stable]">
-            <div className="mx-auto flex w-full max-w-6xl items-center gap-3 px-4 pt-5 pb-3 sm:px-6">
-              <Link href="#/playground" variant="subtle" className="flex shrink-0 md:hidden">
-                <img src={new URL("../public/sato.svg", import.meta.url).href} alt="Sato UI" width={20} height={20}
-                  className="size-5" />
-              </Link>
-              <div className="ms-auto min-w-0 w-40 md:ms-0 md:w-72">
-                <PlaygroundSearch />
-              </div>
-              <div className="md:hidden">
-                <Sheet
-                  title="Navigation"
-                  open={navigationOpen}
-                  onOpenChange={setNavigationOpen}
-                  trigger={
-                    <Button variant="secondary" size="icon" aria-label="Open navigation" className="border border-sato-line ring-0">
-                      <RiMenuLine />
-                    </Button>
-                  }
-                >
-                  <PlaygroundNavigation
-                    route={currentRoute}
-                    onNavigate={() => setNavigationOpen(false)}
-                    className="max-h-none border-e-0 bg-transparent"
-                  />
-                </Sheet>
-              </div>
-              <span className="ms-auto hidden whitespace-nowrap text-sm text-sato-ink-subtle md:inline">
-                <span className="font-medium text-sato-ink">Sato UI</span> v{version}
-              </span>
-            </div>
+    <AppShell
+      renderNavigation={(options) => <PlaygroundNavigation route={currentRoute} {...options} />}
+      brand={
+        <Link href="#/playground" variant="subtle">
+          <img src={new URL("../public/sato.svg", import.meta.url).href} alt="Sato UI" width={20} height={20}
+            className="size-5" />
+        </Link>
+      }
+      toolbar={<PlaygroundSearch />}
+      headerEnd={<RepositoryVersion />}
+      mainRef={pagePanel}
+    >
+      <div className={sections.length ? "grid gap-6 lg:grid-cols-[minmax(0,1fr)_10rem] lg:gap-x-8" : "grid gap-6"}>
+        <div className="flex flex-wrap items-start justify-between gap-3 lg:col-start-1 lg:row-start-1">
+          <div className="grid min-w-0 flex-1 basis-72 gap-1">
+            <h1 className="text-xl font-semibold tracking-tight text-sato-ink-strong">{title}</h1>
+            {description && <p className="max-w-2xl text-sm text-sato-ink-subtle">{description}</p>}
           </div>
-        </header>
-        <main ref={pagePanel} className="min-h-0 flex-1 overflow-y-auto rounded-b-sato-card [scrollbar-gutter:stable]">
-          <div className="mx-auto w-full max-w-6xl min-w-0 px-4 py-6 sm:px-6 md:py-8">
-            <div className={sections.length ? "grid gap-6 lg:grid-cols-[minmax(0,1fr)_10rem] lg:gap-x-8" : "grid gap-6"}>
-              <div className="flex flex-wrap items-start justify-between gap-3 lg:col-start-1 lg:row-start-1">
-                <div className="grid min-w-0 flex-1 basis-72 gap-1">
-                  <h1 className="text-xl font-semibold tracking-tight text-sato-ink-strong">{title}</h1>
-                  {description && <p className="max-w-2xl text-sm text-sato-ink-subtle">{description}</p>}
-                </div>
-                {markdownPage && <PageActions key={currentRoute} markdown={markdownPage.markdown} markdownUrl={new URL(markdownPage.path, pageUrl).href} pageUrl={pageUrl.href} />}
+          {markdownPage && <PageActions key={currentRoute} markdown={markdownPage.markdown} markdownUrl={new URL(markdownPage.path, pageUrl).href} pageUrl={pageUrl.href} referenceUrl={new URL(markdownPage.path, homepage).href} title={markdownPage.title} />}
+        </div>
+        {sections.length > 0 && (
+          <PageContents key={currentRoute} panelRef={pagePanel} route={currentRoute} sectionId={sectionId} sections={sections} />
+        )}
+        <div className="min-w-0 lg:col-start-1 lg:row-start-2">
+          {component ? <ReferencePage key={currentRoute} component={component} section={group?.name} />
+            : documentation ? <Documentation page={documentation} />
+            : appShell ? <AppShellBlock shell={appShell} />
+            : auth ? <AuthBlock key={currentRoute} layout={auth.id} initialFlow={legacyAuth?.flow ?? "sign-in"} />
+            : colors ? <ColorsPage />
+            : group ? (
+              <div className="grid gap-7">
+                <DemoFilter.Provider value={{ section: group.name }}><ComponentsPage /></DemoFilter.Provider>
+                <section aria-labelledby="section-reference" className="grid gap-2">
+                  <h2 id="section-reference" tabIndex={-1} className="scroll-mt-6 font-medium text-sato-ink-strong">Component reference</h2>
+                  <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-3">
+                    {group.components.map((entry) => {
+                      const id = "reference-" + slug(entry.name);
+                      return (
+                        <li key={entry.name}>
+                          <Link
+                            href={componentUrl(entry.name)}
+                            variant="subtle"
+                            aria-labelledby={id}
+                            aria-describedby={id + "-description"}
+                            className={cardVariants({ variant: "outline", className: "grid h-full content-start gap-1 px-4 py-3 transition-colors hover:bg-sato-tint" })}
+                          >
+                            <span id={id} className="font-medium text-sato-ink-strong">{entry.name}</span>
+                            <span id={id + "-description"} className="text-sato-ink-subtle">{entry.description}</span>
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
               </div>
-              {sections.length > 0 && (
-                <PageContents key={currentRoute} panelRef={pagePanel} route={currentRoute} sectionId={sectionId} sections={sections} />
-              )}
-              <div className="min-w-0 lg:col-start-1 lg:row-start-2">
-                {component && group ? <ReferencePage key={currentRoute} component={component} section={group.name} />
-                  : documentation ? <Documentation page={documentation} />
-                  : colors ? <ColorsPage />
-                  : group ? (
-                    <div className="grid gap-7">
-                      <DemoFilter.Provider value={{ section: group.name }}><ComponentsPage /></DemoFilter.Provider>
-                      <section aria-labelledby="section-reference" className="grid gap-2">
-                        <h2 id="section-reference" tabIndex={-1} className="scroll-mt-6 font-medium text-sato-ink-strong">Component reference</h2>
-                        <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-3">
-                          {group.components.map((entry) => {
-                            const id = "reference-" + slug(entry.name);
-                            return (
-                              <li key={entry.name}>
-                                <Link
-                                  href={componentUrl(entry.name)}
-                                  variant="subtle"
-                                  aria-labelledby={id}
-                                  aria-describedby={id + "-description"}
-                                  className={cardVariants({ variant: "outline", className: "grid h-full content-start gap-1 px-4 py-3 transition-colors hover:bg-sato-tint" })}
-                                >
-                                  <span id={id} className="font-medium text-sato-ink-strong">{entry.name}</span>
-                                  <span id={id + "-description"} className="text-sato-ink-subtle">{entry.description}</span>
-                                </Link>
-                              </li>
-                            );
-                          })}
-                        </ul>
-                      </section>
-                    </div>
-                  )
-                  : playground ? <ComponentsPage />
-                  : <Link href="#/playground">Back to Playground</Link>}
-              </div>
-            </div>
-          </div>
-        </main>
+            )
+            : playground ? <ComponentsPage />
+            : <Link href="#/playground">Back to Playground</Link>}
+        </div>
       </div>
-    </div>
+    </AppShell>
   );
 }
