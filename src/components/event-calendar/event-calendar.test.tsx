@@ -789,3 +789,15 @@ it("stays wide while hidden and follows its width", () => {
   resize(800);
   expect(chip()).toBeInTheDocument();
 });
+
+it("keeps focus in the calendar when a heading opens its day", async () => {
+  const { container } = render(<EventCalendar {...week} events={[]} onDateClick={() => {}} />);
+  await userEvent.click(screen.getByRole("button", { name: "Thursday, June 11, 2026" }));
+  expect(container.querySelector("[data-calendar-scroll]")).toHaveFocus();
+});
+
+it("keeps hour labels and event times on one line", () => {
+  const { container } = render(<EventCalendar {...week} events={[{ ...standup, end: at(10, 11) }]} />);
+  expect(within(block("Standup")).getByText("9 AM")).toHaveClass("truncate");
+  expect(within(container).getAllByText("9 AM")[0]).toHaveAttribute("dir", "auto");
+});

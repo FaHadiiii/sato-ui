@@ -4,7 +4,7 @@
 
 ### Added
 
-- Event Calendar with month and list views, multi-day events, an overflow popover for busy days, keyboard navigation, and localized dates.
+- Event Calendar with month, week, day, and list views, multi-day and overlapping events, selectable days and half hours, a layout for narrow spaces, keyboard navigation, and localized dates.
 
 ## 0.1.2 · 2026-12-16
 

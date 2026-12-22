@@ -22,6 +22,7 @@ interface TimeGridViewProps<E extends CalendarEvent> {
 export function TimeGridView<E extends CalendarEvent>({ context, start, days }: TimeGridViewProps<E>) {
   const { spans, date: selected, narrow, now, today, labels, formats, views, visibleRows, selectDate, showView, onEventClick, onDateClick, renderEvent, view } = context;
   const scroller = React.useRef<HTMLDivElement>(null);
+  const openingDay = React.useRef(false);
   const dates = Array.from({ length: days }, (_, index) => day(start, index));
   const allDaySpans = spans.filter(fillsDays);
   const segments = layoutDays(allDaySpans, start, days);
@@ -34,6 +35,9 @@ export function TimeGridView<E extends CalendarEvent>({ context, start, days }: 
     const showsToday = dates.some((date) => +date === +today);
     const hour = showsToday ? Math.max(0, now.getHours() + now.getMinutes() / 60 - 1) : 7;
     scroller.current.scrollTop = hour * hourHeight * remInPixels();
+    // The heading that opened the day is gone, so keep focus nearby.
+    if (openingDay.current && document.activeElement === document.body) scroller.current.focus({ preventScroll: true });
+    openingDay.current = false;
     // Moving to another week or day keeps the reader's place.
   }, [days]);
 
@@ -90,7 +94,7 @@ export function TimeGridView<E extends CalendarEvent>({ context, start, days }: 
     const className = "flex min-w-0 flex-1 items-center justify-center gap-1 border-s border-sato-hairline py-1.5 text-xs text-sato-ink-subtle";
     return views.includes("day") ? (
       <button key={+date} type="button" aria-label={name} aria-current={isToday ? "date" : undefined}
-        onClick={() => { selectDate(date); showView("day"); }}
+        onClick={() => { openingDay.current = true; selectDate(date); showView("day"); }}
         className={cn(className, "cursor-pointer outline-none hover:bg-sato-tint focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sato-focus")}>{content}</button>
     ) : <div key={+date} aria-current={isToday ? "date" : undefined} aria-label={name} className={className}>{content}</div>;
   }
@@ -110,14 +114,14 @@ export function TimeGridView<E extends CalendarEvent>({ context, start, days }: 
         }}>
         <span className="size-full overflow-hidden rounded-[inherit] bg-sato-base">
           <span className={cn(
-            "flex size-full min-w-0 rounded-[inherit] border px-1.5 py-1",
+            "flex size-full min-w-0 rounded-[inherit] border px-1 py-0.5",
             to - from < 45 ? "items-center gap-1" : "flex-col",
             chipTones[event.tone ?? "neutral"],
             onEventClick && "hover:border-current/50",
           )}>
             {renderEvent ? renderEvent(event, { view }) : <>
               <span dir="auto" className="truncate font-medium">{event.title}</span>
-              <span dir="auto" className="shrink-0 tabular-nums">{when}</span>
+              <span dir="auto" className="truncate tabular-nums">{when}</span>
             </>}
           </span>
         </span>
@@ -127,7 +131,7 @@ export function TimeGridView<E extends CalendarEvent>({ context, start, days }: 
 
   return (
     <div ref={scroller} data-calendar-scroll="" role="group" aria-label={context.ariaLabel} aria-labelledby={context.labelledBy}
-      tabIndex={onDateClick || onEventClick ? undefined : 0}
+      tabIndex={onDateClick || onEventClick ? -1 : 0}
       // Keeps focused items clear of the fixed headings.
       style={{ scrollPaddingTop: `${headingHeight}rem`, scrollPaddingInlineStart: "3.5rem" }}
       className={cn("relative min-w-0 overflow-auto outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sato-focus", narrow ? "h-[40rem]" : "flex-1")}>
@@ -161,7 +165,7 @@ export function TimeGridView<E extends CalendarEvent>({ context, start, days }: 
           <div aria-hidden="true" className={cn(gutterClassName, "z-20")}>
             {slots.filter((slot) => slot % 2 === 0).map((slot) => (
               <div key={slot} className="pe-2 text-end text-[0.625rem]/4 tabular-nums text-sato-ink-subtle" style={{ height: `${hourHeight}rem` }}>
-                {slot > 0 && <span className="relative -top-2">{compactTime(new Date(2026, 0, 1, slot / 2), formats)}</span>}
+                {slot > 0 && <span dir="auto" className="relative -top-2 inline-block">{compactTime(new Date(2026, 0, 1, slot / 2), formats)}</span>}
               </div>
             ))}
           </div>

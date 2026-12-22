@@ -939,9 +939,20 @@ function ArchiveAction() {
       ]} />),
   ],
   "Event Calendar": [
-    example("Open events and days", "Respond to a selected event or day. When a day has more events than fit, the rest open in a popover.",
+    example("Month, week, day, and list", "Switch views, open events, or select a day or time. Day view has room for your own content beside the schedule.",
       eventCalendarSource.trimEnd(), <EventCalendarExample />),
-    example("List view", "Start with the list when space is tight or when people read events in order.",
+    example("Week view", "Start with the week when times matter. Overlapping events share the width, and all-day events sit above the hours.",
+      `<EventCalendar defaultView="week" defaultDate={new Date(2026, 5, 10)} events={[
+  { id: "offsite", title: "Team offsite", start: new Date(2026, 5, 11), end: new Date(2026, 5, 13), allDay: true, tone: "purple" },
+  { id: "review", title: "Design review", start: new Date(2026, 5, 10, 9), end: new Date(2026, 5, 10, 11), tone: "teal" },
+  { id: "sync", title: "Sync", start: new Date(2026, 5, 10, 10), end: new Date(2026, 5, 10, 11, 30), tone: "info" },
+]} />`,
+      <EventCalendar className="w-full" defaultView="week" defaultDate={new Date(2026, 5, 10)} events={[
+        { id: "offsite", title: "Team offsite", start: new Date(2026, 5, 11), end: new Date(2026, 5, 13), allDay: true, tone: "purple" },
+        { id: "review", title: "Design review", start: new Date(2026, 5, 10, 9), end: new Date(2026, 5, 10, 11), tone: "teal" },
+        { id: "sync", title: "Sync", start: new Date(2026, 5, 10, 10), end: new Date(2026, 5, 10, 11, 30), tone: "info" },
+      ]} />),
+    example("List view", "Start with the list when people read events in order.",
       `<EventCalendar defaultView="list" defaultDate={new Date(2026, 5, 1)} events={[
   { id: "review", title: "Design review", start: new Date(2026, 5, 10, 11), end: new Date(2026, 5, 10, 12), tone: "teal" },
   { id: "offsite", title: "Team offsite", start: new Date(2026, 5, 17), end: new Date(2026, 5, 19), allDay: true, tone: "purple" },
