@@ -1,7 +1,9 @@
+import { useState } from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { EventCalendar, type CalendarEvent } from "./index";
+import { EventCalendar, type CalendarEvent, type EventCalendarProps } from "./index";
+import { createToastManager, Toast } from "../toast";
 
 const at = (date: number, hour = 0, minute = 0) => new Date(2026, 5, date, hour, minute);
 const standup = { id: "standup", title: "Standup", start: at(10, 9), end: at(10, 9, 30), room: "Blue" };
@@ -15,7 +17,8 @@ afterEach(() => {
 
 const item = (name = /^Standup, /) => screen.getByRole("button", { name });
 const card = (name = "Standup") => screen.findByRole("dialog", { name });
-const closed = () => waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+// Toasts are dialogs too.
+const closed = () => waitFor(() => expect(screen.queryAllByRole("dialog").filter((dialog) => !dialog.closest("[role=region]"))).toEqual([]));
 
 describe("details", () => {
   it.each(["month", "week", "day", "list"] as const)("opens event details in %s view", async (view) => {
@@ -358,5 +361,144 @@ describe("form", () => {
     unmount();
     await act(async () => fail(new Error("offline")));
     expect(errors).not.toHaveBeenCalled();
+  });
+});
+
+describe("duplicate, delete, and toasts", () => {
+  const press = async (name: string) => userEvent.click(await screen.findByRole("button", { name }));
+  const toast = (text: string) => screen.findByText(text, { selector: "[role=region] *" });
+  const deferred = () => {
+    let resolve = () => {};
+    let reject = (_: Error) => {};
+    const promise = new Promise<void>((yes, no) => { resolve = yes; reject = no; });
+    return { promise, resolve, reject };
+  };
+
+  /** An app that applies each change at once. */
+  function App({ onEventSave, onEventDelete, ...props }: Partial<EventCalendarProps<Meeting>>) {
+    const [events, setEvents] = useState<readonly Meeting[]>([standup]);
+    return <EventCalendar {...base} {...props} events={events}
+      onEventSave={(event, context) => {
+        const result = onEventSave?.(event, context);
+        setEvents((current) => [...current.filter(({ id }) => id !== event.id), event]);
+        return result;
+      }}
+      onEventDelete={(event) => {
+        setEvents((current) => current.filter((other) => other !== event));
+        return onEventDelete?.(event);
+      }} />;
+  }
+
+  it("duplicates an event", async () => {
+    const save = vi.fn();
+    render(<App onEventSave={save} />);
+    await userEvent.click(item());
+    await press("Duplicate");
+    expect(save).toHaveBeenCalledExactlyOnceWith(
+      { ...standup, id: expect.not.stringMatching(/^standup$/), title: "Standup (copy)" }, { action: "duplicate", previous: standup },
+    );
+    expect(await toast("Event duplicated")).toBeInTheDocument();
+    expect(item(/^Standup \(copy\), /)).toBeInTheDocument();
+  });
+
+  it("deletes and restores an event once", async () => {
+    const save = vi.fn();
+    const remove = vi.fn();
+    render(<App onEventSave={save} onEventDelete={remove} />);
+    await userEvent.click(item());
+    await press("Delete");
+    expect(remove).toHaveBeenCalledExactlyOnceWith(standup);
+    expect(await toast("“Standup” deleted")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("button", { name: /^Standup, / })).not.toBeInTheDocument());
+    await waitFor(() => expect(document.body).not.toHaveFocus());
+    await press("Next");
+    const undo = screen.getByRole("button", { name: "Undo" });
+    fireEvent.click(undo);
+    fireEvent.click(undo);
+    expect(save).toHaveBeenCalledExactlyOnceWith(standup, { action: "restore" });
+    expect(await toast("Event restored")).toBeInTheDocument();
+    await press("Previous");
+    expect(item()).toBeInTheDocument();
+  });
+
+  it("offers no Undo without saving", async () => {
+    render(<EventCalendar {...base} onEventDelete={() => {}} />);
+    await userEvent.click(item());
+    await press("Delete");
+    await toast("“Standup” deleted");
+    expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
+  });
+
+  it("retries a failed restore", async () => {
+    const save = vi.fn().mockRejectedValueOnce(new Error("offline"));
+    render(<EventCalendar {...base} onEventSave={save} onEventDelete={() => {}} />);
+    await userEvent.click(item());
+    await press("Delete");
+    await press("Undo");
+    expect(await toast("Couldn't restore “Standup”")).toBeInTheDocument();
+    await press("Try again");
+    expect(await toast("Event restored")).toBeInTheDocument();
+    expect(save).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the card while deleting", async () => {
+    const { promise, reject } = deferred();
+    render(<App onEventDelete={() => promise} />);
+    await userEvent.click(item());
+    await press("Delete");
+    await waitFor(() => expect(screen.queryByRole("button", { name: /^Standup, / })).not.toBeInTheDocument());
+    const dialog = await card();
+    expect(within(dialog).getByRole("button", { name: "Delete" })).toBeDisabled();
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(dialog).toBeInTheDocument();
+    await act(async () => reject(new Error("offline")));
+    expect(within(dialog).getByRole("alert")).toHaveTextContent("Couldn't delete “Standup”");
+    expect(within(dialog).getByRole("button", { name: "Delete" })).toBeEnabled();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+    await closed();
+  });
+
+  it("reports a failure without a card in the app's toasts", async () => {
+    const { promise, reject } = deferred();
+    const manager = createToastManager();
+    const view = (calendar: boolean) => <>
+      <Toast toastManager={manager} viewportLabel="App messages" />
+      {calendar && <EventCalendar {...base} toastManager={manager} onEventDelete={() => promise} />}
+    </>;
+    const { rerender } = render(view(true));
+    expect(screen.getAllByRole("region", { name: /App messages|Notifications/ })).toHaveLength(1);
+    await userEvent.click(item());
+    await press("Delete");
+    rerender(view(false));
+    await act(async () => reject(new Error("offline")));
+    expect(await toast("Couldn't delete “Standup”")).toBeInTheDocument();
+  });
+
+  it("confirms saved events", async () => {
+    render(<App />);
+    await press("Add event");
+    await card("Add event");
+    await userEvent.type(screen.getByLabelText("Title"), "Trip{Enter}");
+    expect(await toast("Event added")).toBeInTheDocument();
+    await userEvent.click(item());
+    await press("Edit");
+    await card("Edit event");
+    await press("Save");
+    expect(await toast("Event saved")).toBeInTheDocument();
+  });
+
+  it("translates editing text", async () => {
+    render(<App labels={{ editing: { delete: "Padam", deleted: (title) => `${title} dipadam`, undo: "Batal", add: "Tambah", titleRequired: "Isi tajuk", save: "Simpan" } }} />);
+    await press("Tambah");
+    await card("Tambah");
+    await press("Simpan");
+    expect(screen.getByLabelText("Title")).toHaveAccessibleDescription("Isi tajuk");
+    await press("Cancel");
+    await closed();
+    await userEvent.click(item());
+    await press("Padam");
+    expect(await toast("Standup dipadam")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Batal" })).toBeInTheDocument();
   });
 });

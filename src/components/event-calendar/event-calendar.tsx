@@ -10,6 +10,7 @@ import { Select } from "../select";
 import { DaySidebar } from "./day-sidebar";
 import { eventRef, newDraft, newEventId, proposedStart, type EventDraft } from "./editing";
 import { defaultEditingLabels, EventEditor, type EventCalendarEditingLabels, type OpenEditor } from "./event-editor";
+import type { createToastManager } from "../toast";
 import { calendarFormats, remInPixels, type CalendarContext } from "./event-item";
 import { eventSpans, type CalendarEvent } from "./layout";
 import { ListView } from "./list-view";
@@ -69,6 +70,8 @@ export interface EventCalendarProps<E extends CalendarEvent = CalendarEvent>
   onEventDelete?: (event: E) => void | Promise<unknown>;
   /** Shows a card when an event is activated. Defaults to true with `onEventSave` or `onEventDelete`. */
   eventDetails?: boolean;
+  /** Sends messages to your own Sato `Toast`. Without it, the calendar shows them itself. */
+  toastManager?: ReturnType<typeof createToastManager>;
   /** Replaces an event's visible content. Must not contain interactive elements. */
   renderEvent?: (event: E, context: { view: EventCalendarView }) => React.ReactNode;
   maxEventsPerDay?: number;
@@ -148,7 +151,7 @@ function EventCalendarRoot<E extends CalendarEvent>(
   {
     events, date: controlledDate, defaultDate, onDateChange, view: controlledView, defaultView = "month", onViewChange,
     views, onRangeChange, onEventClick, onDateClick, onEventSave, onEventDelete,
-    eventDetails = !!(onEventSave || onEventDelete), renderEvent, maxEventsPerDay = 3, locale, weekStartsOn = 0,
+    eventDetails = !!(onEventSave || onEventDelete), toastManager, renderEvent, maxEventsPerDay = 3, locale, weekStartsOn = 0,
     actions, daySidebar, labels: customLabels, className, "aria-label": ariaLabel, "aria-labelledby": labelledBy, ...props
   }: EventCalendarProps<E>,
   ref: React.ForwardedRef<HTMLDivElement>,
@@ -286,9 +289,9 @@ function EventCalendarRoot<E extends CalendarEvent>(
         </div>
       )}
       {view === "list" && <ListView context={context} />}
-      {(eventDetails || onEventSave) && (
+      {(eventDetails || onEventSave || onEventDelete) && (
         <EventEditor context={context} labels={editingLabels} locale={locale} events={events}
-          open={open} setOpen={setOpen} rangeKey={rangeKey} root={root} onEventSave={onEventSave} onEventDelete={onEventDelete} />
+          open={open} setOpen={setOpen} rangeKey={rangeKey} root={root} onEventSave={onEventSave} onEventDelete={onEventDelete} toastManager={toastManager} />
       )}
     </div>
   );

@@ -3,6 +3,7 @@ import { RiCloseLine } from "@remixicon/react";
 import { Button } from "../button";
 import { Dialog } from "../dialog";
 import { Popover, PopoverClose } from "../popover";
+import { createToastManager, Toast } from "../toast";
 import { applyDraft, createEvent, draftOf, eventRef, findEvent, newEventId, type DraftError, type EventDraft, type EventRef } from "./editing";
 import type { EventCalendarProps } from "./event-calendar";
 import { EventDetails, EventTitle } from "./event-details";
@@ -22,6 +23,20 @@ export interface EventCalendarEditingLabels extends Partial<Record<CalendarEvent
   cancel?: string;
   save?: string;
   saveFailed?: string;
+  duplicateFailed?: (title: string) => string;
+  deleteFailed?: (title: string) => string;
+  restoreFailed?: (title: string) => string;
+  /** The title of a duplicated event. */
+  copy?: (title: string) => string;
+  added?: string;
+  saved?: string;
+  duplicated?: string;
+  deleted?: (title: string) => string;
+  restored?: string;
+  undo?: string;
+  retry?: string;
+  dismiss?: string;
+  notifications?: string;
   close?: string;
   edit?: string;
   duplicate?: string;
@@ -40,6 +55,19 @@ export const defaultEditingLabels: Required<EventCalendarEditingLabels> = {
   cancel: "Cancel",
   save: "Save",
   saveFailed: "Couldn't save. Try again.",
+  duplicateFailed: (title) => `Couldn't duplicate “${title}”`,
+  deleteFailed: (title) => `Couldn't delete “${title}”`,
+  restoreFailed: (title) => `Couldn't restore “${title}”`,
+  copy: (title) => `${title} (copy)`,
+  added: "Event added",
+  saved: "Event saved",
+  duplicated: "Event duplicated",
+  deleted: (title) => `“${title}” deleted`,
+  restored: "Event restored",
+  undo: "Undo",
+  retry: "Try again",
+  dismiss: "Dismiss notification",
+  notifications: "Notifications",
   titleRequired: "Enter a title",
   invalidDate: "Enter a valid start",
   endIncomplete: "Enter both an end date and time, or leave both empty",
@@ -94,6 +122,7 @@ interface EventEditorProps<E extends CalendarEvent> {
   root: React.RefObject<HTMLElement | null>;
   onEventSave: EventCalendarProps<E>["onEventSave"];
   onEventDelete: EventCalendarProps<E>["onEventDelete"];
+  toastManager: EventCalendarProps<E>["toastManager"];
 }
 
 /** Keeps a position after the element is removed, so an open card does not jump. */
@@ -109,7 +138,7 @@ function anchorTo(element: HTMLElement) {
 }
 
 export function EventEditor<E extends CalendarEvent>({
-  context, labels, locale, events, open, setOpen, rangeKey, root, onEventSave, onEventDelete,
+  context, labels, locale, events, open, setOpen, rangeKey, root, onEventSave, onEventDelete, toastManager,
 }: EventEditorProps<E>) {
   // Closing animates, so keep what was open until it is gone.
   const lastDetails = React.useRef<OpenDetails<E>>(undefined);
@@ -139,8 +168,19 @@ export function EventEditor<E extends CalendarEvent>({
     if (open?.error && !open.pending) actedFrom.current?.focus();
   }, [open?.error, open?.pending]);
 
+  const [ownToasts] = React.useState(createToastManager);
+  const toasts = toastManager ?? ownToasts;
+  const mounted = React.useRef(false);
+  React.useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+  // A toast can outlive the render that created it.
+  const latestSave = React.useRef(onEventSave);
+  React.useEffect(() => { latestSave.current = onEventSave; });
+
   /** Runs an app callback, then closes the editor, or shows the error in it. */
-  async function run(action: () => void | Promise<unknown>, failed: string) {
+  async function run(action: () => void | Promise<unknown>, failed: string, succeeded: () => void) {
     if (!open || busy.current || finished.current === open) return;
     busy.current = true;
     actedFrom.current = document.activeElement as HTMLElement | null;
@@ -152,7 +192,9 @@ export function EventEditor<E extends CalendarEvent>({
       }
       finished.current = open;
       setOpen(undefined);
+      succeeded();
     } catch {
+      if (!mounted.current) toasts.add({ title: failed, type: "error" });
       setOpen((latest) => latest && { ...latest, pending: false, error: failed });
     } finally {
       busy.current = false;
@@ -187,16 +229,59 @@ export function EventEditor<E extends CalendarEvent>({
 
   function submit(draft: EventDraft) {
     if (!onEventSave || !form) return;
-    if (!form.ref) return void run(() => onEventSave(createEvent(draft, form.id), { action: "add" }), labels.saveFailed);
+    if (!form.ref) return void run(() => onEventSave(createEvent(draft, form.id), { action: "add" }), labels.saveFailed, () => confirm(labels.added));
     const previous = found ?? form.ref.event;
-    void run(() => onEventSave(applyDraft(previous, form.initial, draft), { action: "edit", previous }), labels.saveFailed);
+    void run(() => onEventSave(applyDraft(previous, form.initial, draft), { action: "edit", previous }), labels.saveFailed, () => confirm(labels.saved));
+  }
+
+  const confirm = (title: string) => toasts.add({ title, type: "success" });
+
+  function duplicate(previous: E) {
+    if (!onEventSave) return;
+    const copy = { ...previous, id: newEventId(), title: labels.copy(previous.title) };
+    void run(() => onEventSave(copy, { action: "duplicate", previous }), labels.duplicateFailed(previous.title), () => confirm(labels.duplicated));
+  }
+
+  function remove(removed: E) {
+    if (!onEventDelete) return;
+    void run(() => onEventDelete(removed), labels.deleteFailed(removed.title), () => {
+      const title = labels.deleted(removed.title);
+      if (onEventSave) offerRestore(removed, { title, timeout: 10_000 }, labels.undo);
+      else toasts.add({ title });
+    });
+  }
+
+  function offerRestore(removed: E, toast: { title: string; timeout: number; type?: string }, action: string) {
+    let used = false;
+    const id = toasts.add({
+      ...toast,
+      actionProps: {
+        children: action,
+        onClick: () => {
+          if (used) return;
+          used = true;
+          toasts.close(id);
+          void restore(removed);
+        },
+      },
+    });
+  }
+
+  async function restore(removed: E) {
+    try {
+      await latestSave.current?.(removed, { action: "restore" });
+      confirm(labels.restored);
+    } catch {
+      // Stays until dismissed, because it holds the only copy of the event.
+      offerRestore(removed, { title: labels.restoreFailed(removed.title), type: "error", timeout: 0 }, labels.retry);
+    }
   }
 
   const card = details && event && (
     <EventDetails event={event} formats={context.formats} allDay={context.labels.allDay} locale={locale} labels={labels}
       pending={!!details.pending} error={details.error}
       onEdit={onEventSave && (() => setOpen({ kind: "form", id: newEventId(), ref: details.ref, initial: draftOf(event), trigger: details.trigger }))}
-      onDuplicate={onEventSave && (() => {})} onDelete={onEventDelete && (() => {})} />
+      onDuplicate={onEventSave && (() => duplicate(event))} onDelete={onEventDelete && (() => remove(event))} />
   );
   const cardProps = {
     open: open?.kind === "details",
@@ -205,6 +290,7 @@ export function EventEditor<E extends CalendarEvent>({
   };
 
   return <>
+    {(onEventSave || onEventDelete) && !toastManager && <Toast toastManager={ownToasts} closeLabel={labels.dismiss} viewportLabel={labels.notifications} />}
     {event && (context.narrow ? (
       <Dialog title={<EventTitle event={event} />} closeLabel={labels.close} size="sm" {...cardProps}>
         <div data-calendar-details="dialog">{card}</div>
