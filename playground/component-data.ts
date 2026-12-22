@@ -517,6 +517,20 @@ categoryLabel / valueLabel: Column labels for the value table and horizontal bar
 formatValue: Override formatting for exact values. Axis tick labels use compact numbers.
 emptyMessage: Text shown when there is no usable data.
 className: Width and layout overrides for the chart container.`),
+      doc("Event Calendar", "EventCalendar", "Show events by month or as a list. Use Date Picker when people need to choose dates.",
+        `<EventCalendar defaultMonth={new Date(2026, 5, 1)} onEventClick={(event) => console.log(event.title)} events={[
+  { id: "standup", title: "Standup", start: new Date(2026, 5, 10, 9), end: new Date(2026, 5, 10, 9, 30), tone: "info" },
+  { id: "offsite", title: "Offsite", start: new Date(2026, 5, 17), end: new Date(2026, 5, 19), allDay: true, tone: "purple" },
+]} />`,
+        `events: Items with id, title, and start, plus optional end, allDay, and tone. The end is exclusive, so an all-day event from June 17 to June 19 covers the 17th and 18th. Dates use the browser's time zone. Pass each occurrence of a repeating event separately.
+events.tone: neutral, info, success, warning, danger, teal, or purple. Color is decorative, so put essential meaning in the title.
+month / defaultMonth / onMonthChange: Control or initialize the visible month. When loading events by month, also load the adjoining weeks shown in the grid.
+view / defaultView / onViewChange: Control or initialize the month or list view. Consider the list view on small screens, where the month scrolls sideways.
+onEventClick / onDateClick: Make events or days interactive. Without a handler they are plain text.
+renderEvent: Replace an event's visible content in the grid, popover, and list. Do not return interactive elements.
+maxEventsPerDay: Event rows shown per day before the rest move into a popover. Defaults to 3.
+actions: Optional toolbar content, such as an Add event button.
+locale / weekStartsOn / labels: Localize dates, the first day of the week, and built-in text.`),
       doc("Meter", "Meter", "Show a numeric measurement within a known range.", '<Meter label="Storage used" value={65} />',
         `label / value: Name and current measurement.
 min / max: Bounds.

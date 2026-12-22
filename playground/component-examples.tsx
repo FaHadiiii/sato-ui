@@ -4,7 +4,7 @@ import {
   Autocomplete, Avatar, Badge, Banner, Breadcrumbs, Button, ButtonGroup, Card, Chart,
   Checkbox, ClipboardText, CodeHighlighted, Collapsible, Combobox, CommandPalette,
   DatePicker, Dialog, DialogClose, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem,
-  Empty, Field, FilePicker, InlineCopyText, Input, InputArea, InputGroup, InputGroupTrigger, Kbd, KbdGroup, Label,
+  Empty, EventCalendar, Field, FilePicker, InlineCopyText, Input, InputArea, InputGroup, InputGroupTrigger, Kbd, KbdGroup, Label,
   LayerDialog, LayerDialogClose, Link, Loader, Meter, Pagination, PasswordInput, Popover,
   Radio, RadioGroup, Select, Sheet, SheetClose, Sidebar, SidebarGroup, SidebarItem, SidebarTree, SkeletonLine,
   Slider, Stepper, Switch, Table, TableOfContents, Tabs, TagInput, Toast, Tooltip, TooltipProvider,
@@ -19,6 +19,8 @@ import { FileUploaderExample } from "./file-uploader-example";
 import fileUploaderSource from "./file-uploader-example.tsx?raw";
 import { StepperExample } from "./stepper-example";
 import stepperSource from "./stepper-example.tsx?raw";
+import { EventCalendarExample } from "./event-calendar-example";
+import eventCalendarSource from "./event-calendar-example.tsx?raw";
 import { NavbarExample } from "./navbar-example";
 import navbarExampleSource from "./navbar-example.tsx?raw";
 import dateRangeExample from "../docs/recipes/date-range-popover.tsx?raw";
@@ -934,6 +936,19 @@ function ArchiveAction() {
   ]} />`,
       <Chart type="donut" title="Requests by channel" data={[
         { label: "API", value: 54 }, { label: "Dashboard", value: 32 }, { label: "Automation", value: 14 },
+      ]} />),
+  ],
+  "Event Calendar": [
+    example("Open events and days", "Respond to a selected event or day. When a day has more events than fit, the rest open in a popover.",
+      eventCalendarSource.trimEnd(), <EventCalendarExample />),
+    example("List view", "Start with the list when space is tight or when people read events in order.",
+      `<EventCalendar defaultView="list" defaultMonth={new Date(2026, 5, 1)} events={[
+  { id: "review", title: "Design review", start: new Date(2026, 5, 10, 11), end: new Date(2026, 5, 10, 12), tone: "teal" },
+  { id: "offsite", title: "Team offsite", start: new Date(2026, 5, 17), end: new Date(2026, 5, 19), allDay: true, tone: "purple" },
+]} />`,
+      <EventCalendar className="w-full" defaultView="list" defaultMonth={new Date(2026, 5, 1)} events={[
+        { id: "review", title: "Design review", start: new Date(2026, 5, 10, 11), end: new Date(2026, 5, 10, 12), tone: "teal" },
+        { id: "offsite", title: "Team offsite", start: new Date(2026, 5, 17), end: new Date(2026, 5, 19), allDay: true, tone: "purple" },
       ]} />),
   ],
   Meter: [

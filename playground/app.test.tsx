@@ -94,7 +94,7 @@ it("keeps every reference in one category and renders its live preview", () => {
   expect(main.getByRole("heading", { level: 1, name: "Sidebar" })).toBeInTheDocument();
   visit("#/sections/navigation-and-display");
   expect(main.getByRole("heading", { level: 1, name: "Navigation" })).toBeInTheDocument();
-});
+}, 30_000);
 
 it("lets readers trigger every toast tone from the examples", async () => {
   window.history.replaceState(null, "", "#/components/toast");

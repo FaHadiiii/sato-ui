@@ -82,6 +82,7 @@ import { AppShellBlock, appShellPages, appShellRoute } from "./app-shell-preview
 import { BackgroundPreview, BackgroundUsage } from "./background-reference";
 import { FileUploaderExample } from "./file-uploader-example";
 import { StepperExample } from "./stepper-example";
+import { EventCalendarExample } from "./event-calendar-example";
 import { BentoExample } from "./bento-example";
 import { NavbarExample } from "./navbar-example";
 import { AuthBlock, authLayouts, authPages } from "./auth-block";
@@ -92,7 +93,7 @@ function Tile({ title, children }: { title: string; children: React.ReactNode })
   const { component } = React.useContext(DemoFilter);
   if (component && component !== title) return null;
   return (
-    <section className={`flex min-h-64 min-w-0 flex-col gap-4 border-dotted border-sato-line p-5 ${title === "Navbar" || title === "Bento" ? "col-span-full" : ""}`}>
+    <section className={`flex min-h-64 min-w-0 flex-col gap-4 border-dotted border-sato-line p-5 ${title === "Navbar" || title === "Bento" || title === "Event Calendar" ? "col-span-full" : ""}`}>
       <h2 className="text-sm text-sato-ink-subtle">{component ? "Preview" : <Link href={componentUrl(title)} variant="subtle">{title}</Link>}</h2>
       <div className="flex flex-1 items-center justify-center">{children}</div>
     </section>
@@ -567,6 +568,7 @@ function ComponentsPage() {
         { label: "Automation", value: 14 },
       ]} />
     ),
+    "Event Calendar": <EventCalendarExample />,
     Meter: <Meter className="max-w-56" value={65} label="Storage used" />,
   };
 

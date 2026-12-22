@@ -61,7 +61,7 @@ Run the playground to browse category overviews, live examples, copyable code, a
 | Overlays | Dialog, Layer Dialog, Sheet, Popover, Command Palette |
 | Feedback | Banner, Toast, Loader, Skeleton Line, Empty |
 | Content | Avatar, Badge, Card, Code Highlighted, Kbd |
-| Data display | Table, DataTable, Chart, Meter |
+| Data display | Table, DataTable, Chart, Event Calendar, Meter |
 
 For sortable and filterable data, install `@tanstack/react-table` v8 in your app and pass the configured instance and `flexRender` to `DataTable`. Use `Table` for static semantic markup. Chart supports horizontal bar, column, line, area, and donut plots.
 

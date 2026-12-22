@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Event Calendar with month and list views, multi-day events, an overflow popover for busy days, keyboard navigation, and localized dates.
+
 ## 0.1.2 · 2026-12-16
 
 Adds responsive App Shell and Auth blocks, new navigation and file controls, and a dedicated Background gallery.
