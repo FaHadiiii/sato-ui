@@ -31,6 +31,8 @@ export interface CalendarContext<E extends CalendarEvent> {
   date: Date;
   now: Date;
   today: Date;
+  /** Whether the calendar itself, not the window, is short on width. */
+  narrow: boolean;
   view: EventCalendarView;
   views: readonly EventCalendarView[];
   labels: Required<EventCalendarLabels>;
@@ -68,6 +70,10 @@ export const dotTones: Record<CalendarEventTone, string> = {
 
 // Fixed rem heights line up event rows without measuring the DOM.
 export const rowHeight = 1.5;
+
+export function remInPixels() {
+  return parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+}
 
 export function eventName<E extends CalendarEvent>({ event, first, last, end }: EventSpan<E>, { fullDate, fullDateTime }: CalendarFormats) {
   const when = event.allDay ? fullDate.formatRange(first, last)

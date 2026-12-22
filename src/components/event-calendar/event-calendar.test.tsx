@@ -12,6 +12,7 @@ const standup = { id: "standup", title: "Standup", start: at(10, 9), end: at(10,
 afterEach(() => {
   vi.restoreAllMocks();
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 async function chooseView(name: string) {
@@ -657,7 +658,8 @@ it("stays within the day at its ends", async () => {
 });
 
 it("handles the day clocks jump forward", async () => {
-  const timeZone = process.env.TZ;
+  // Unsetting TZ does not bring back the system zone on Windows, so name it.
+  const { timeZone } = new Intl.DateTimeFormat().resolvedOptions();
   process.env.TZ = "America/New_York";
   try {
     const user = userEvent.setup();
@@ -672,8 +674,7 @@ it("handles the day clocks jump forward", async () => {
     }
     expect(error).not.toHaveBeenCalled();
   } finally {
-    if (timeZone === undefined) delete process.env.TZ;
-    else process.env.TZ = timeZone;
+    process.env.TZ = timeZone;
   }
 });
 
@@ -719,4 +720,72 @@ it("ignores a surrounding field", () => {
   const id = screen.getByText("When").getAttribute("for");
   expect(id).toBeTruthy();
   expect(container.querySelector(`[id="${id}"]`)).toBeNull();
+});
+
+/** Gives the calendar a width, and returns a function that changes it. */
+function stubWidth(initial: number) {
+  const observers = new Set<() => void>();
+  vi.stubGlobal("ResizeObserver", class {
+    constructor(private callback: () => void) {}
+    observe() { observers.add(this.callback); }
+    unobserve() {}
+    disconnect() { observers.delete(this.callback); }
+  });
+  const width = vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(initial);
+  return (next: number) => act(() => {
+    width.mockReturnValue(next);
+    observers.forEach((callback) => callback());
+  });
+}
+
+it("shows dots and the selected day's events when narrow", async () => {
+  stubWidth(360);
+  const { container } = render(<EventCalendar locale="en-US" defaultDate={at(10)} events={calls(5)} />);
+  const cell = screen.getByRole("gridcell", { selected: true });
+  expect(cell.querySelectorAll("[data-calendar-dot]")).toHaveLength(3);
+  expect(cell).toHaveTextContent("10+2");
+  const list = within(screen.getByRole("region", { name: "Wednesday, June 10, 2026" }));
+  expect(list.getAllByRole("listitem")).toHaveLength(5);
+  expect(container.querySelector("[data-calendar-today]")).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "Friday, June 12, 2026" }));
+  expect(screen.getByText("No events this day")).toBeInTheDocument();
+});
+
+it("names a narrow day's events", () => {
+  stubWidth(360);
+  render(<EventCalendar {...june} events={calls(2)} />);
+  expect(screen.getByRole("button", { name: "Wednesday, June 10, 2026, Call 1, Call 2" })).toBeInTheDocument();
+});
+
+it("reads a day before reporting it when narrow", async () => {
+  stubWidth(360);
+  const onDateChange = vi.fn();
+  const onDateClick = vi.fn();
+  render(<EventCalendar {...june} events={[]} onDateChange={onDateChange} onDateClick={onDateClick} />);
+  const button = screen.getByRole("button", { name: "Friday, June 12, 2026" });
+  await userEvent.click(button);
+  expect(onDateChange).toHaveBeenCalledExactlyOnceWith(at(12));
+  expect(onDateClick).not.toHaveBeenCalled();
+  await userEvent.click(button);
+  expect(onDateClick).toHaveBeenCalledExactlyOnceWith(at(12), { allDay: true });
+});
+
+it("hides the date picker and keeps the sidebar when narrow", () => {
+  stubWidth(360);
+  render(<EventCalendar {...week} defaultView="day" events={[]} daySidebar="Event details" />);
+  expect(screen.getByText("Event details")).toBeInTheDocument();
+  expect(screen.queryByRole("grid", { name: "Day" })).not.toBeInTheDocument();
+});
+
+it("stays wide while hidden and follows its width", () => {
+  const resize = stubWidth(0);
+  render(<EventCalendar {...june} events={[standup]} />);
+  const chip = () => within(screen.getByRole("grid")).queryByText("Standup");
+  expect(chip()).toBeInTheDocument();
+  resize(360);
+  expect(chip()).not.toBeInTheDocument();
+  resize(0);
+  expect(chip()).not.toBeInTheDocument();
+  resize(800);
+  expect(chip()).toBeInTheDocument();
 });

@@ -1,4 +1,5 @@
 import * as React from "react";
+import { cn } from "../../lib/cn";
 import { monthStart } from "../../lib/date";
 import { FieldContext } from "../../lib/field-context";
 import { DatePicker, type DatePickerProps } from "../date-picker";
@@ -13,19 +14,20 @@ interface DaySidebarProps<E extends CalendarEvent> {
 }
 
 export function DaySidebar<E extends CalendarEvent>({ context, locale, weekStartsOn, children }: DaySidebarProps<E>) {
-  const { date, labels, selectDate } = context;
+  const { date, labels, narrow, selectDate } = context;
   const selectedMonth = monthStart(date);
   // The picker can browse other months until the selected month changes.
   const [browsed, setBrowsed] = React.useState({ month: selectedMonth, from: +selectedMonth });
+  if (narrow && children == null) return null;
   return (
-    <div className="flex w-64 shrink-0 flex-col overflow-y-auto border-s border-sato-line">
-      <FieldContext.Provider value={null}>
+    <div className={cn("shrink-0 border-sato-line", narrow ? "border-t" : "flex w-64 flex-col overflow-y-auto border-s")}>
+      {!narrow && <FieldContext.Provider value={null}>
         <DatePicker aria-label={labels.day} className="w-full shrink-0 rounded-none border-0 p-3"
           selected={date} onChange={selectDate} locale={locale} weekStartsOn={weekStartsOn} labels={labels.datePicker}
           month={browsed.from === +selectedMonth ? browsed.month : selectedMonth}
           onMonthChange={(month) => setBrowsed({ month, from: +selectedMonth })} />
-      </FieldContext.Provider>
-      {children != null && <div className="border-t border-sato-hairline p-3">{children}</div>}
+      </FieldContext.Provider>}
+      {children != null && <div className={cn("p-3", !narrow && "border-t border-sato-hairline")}>{children}</div>}
     </div>
   );
 }

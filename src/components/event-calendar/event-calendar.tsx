@@ -8,7 +8,7 @@ import { ButtonGroup } from "../button-group";
 import type { DatePickerProps } from "../date-picker";
 import { Select } from "../select";
 import { DaySidebar } from "./day-sidebar";
-import { calendarFormats, type CalendarContext } from "./event-item";
+import { calendarFormats, remInPixels, type CalendarContext } from "./event-item";
 import { eventSpans, type CalendarEvent } from "./layout";
 import { ListView } from "./list-view";
 import { MonthView } from "./month-view";
@@ -34,6 +34,8 @@ export interface EventCalendarLabels {
   allDay?: string;
   more?: (count: number) => string;
   empty?: string;
+  /** Shown for a day without events when the calendar is narrow. */
+  emptyDay?: string;
   /** Labels for the date picker beside the day view. */
   datePicker?: DatePickerProps["labels"];
 }
@@ -78,6 +80,7 @@ const defaultLabels: Required<EventCalendarLabels> = {
   allDay: "All day",
   more: (count) => `+${count} more`,
   empty: "No events this month",
+  emptyDay: "No events this day",
   datePicker: {},
 };
 
@@ -101,6 +104,23 @@ function useNow() {
   return now;
 }
 
+function useNarrow(element: React.RefObject<HTMLElement | null>) {
+  const [narrow, setNarrow] = React.useState(false);
+  React.useLayoutEffect(() => {
+    const root = element.current;
+    if (!root) return;
+    const measure = () => {
+      // A hidden calendar has no width. Keep its layout until it is shown.
+      if (root.clientWidth > 0) setNarrow(root.clientWidth < 40 * remInPixels());
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(root);
+    return () => observer.disconnect();
+  }, [element]);
+  return narrow;
+}
+
 function EventCalendarRoot<E extends CalendarEvent>(
   {
     events, date: controlledDate, defaultDate, onDateChange, view: controlledView, defaultView = "month", onViewChange,
@@ -113,6 +133,9 @@ function EventCalendarRoot<E extends CalendarEvent>(
     ...defaultLabels,
     ...Object.fromEntries(Object.entries(customLabels ?? {}).filter(([, label]) => label != null)),
   } as Required<EventCalendarLabels>;
+  const root = React.useRef<HTMLDivElement>(null);
+  React.useImperativeHandle(ref, () => root.current!);
+  const narrow = useNarrow(root);
   const now = useNow();
   const today = day(now);
   const [localDate, setLocalDate] = React.useState(() => day(defaultDate ?? today));
@@ -154,21 +177,21 @@ function EventCalendarRoot<E extends CalendarEvent>(
     : formats.mediumDate.formatRange(monthStart(date), day(changeMonth(monthStart(date), 1), -1));
 
   const context: CalendarContext<E> = {
-    spans, date, now, today, view, views: offeredViews, labels, formats, weekStartsOn,
+    spans, date, now, today, narrow, view, views: offeredViews, labels, formats, weekStartsOn,
     visibleRows: Number.isNaN(maxEventsPerDay) ? 3 : Math.max(1, Math.trunc(maxEventsPerDay)),
     labelledBy: labelledBy ?? (ariaLabel ? undefined : titleId), ariaLabel,
     selectDate, showView, onEventClick, onDateClick, renderEvent,
   };
 
   return (
-    <div ref={ref} className={cn("isolate min-w-0 overflow-hidden rounded-sato-card border border-sato-line bg-sato-base text-sm text-sato-ink", className)} {...props}>
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 p-3">
+    <div ref={root} className={cn("isolate min-w-0 overflow-hidden rounded-sato-card border border-sato-line bg-sato-base text-sm text-sato-ink", className)} {...props}>
+      <div className={cn("flex gap-3 p-3", narrow ? "flex-col" : "flex-wrap items-center justify-between")}>
         <div className="flex min-w-0 items-center gap-3">
-          <div data-calendar-today="" aria-hidden="true"
+          {!narrow && <div data-calendar-today="" aria-hidden="true"
             className="w-12 shrink-0 overflow-hidden rounded-sato-control border border-sato-line text-center">
             <div className="border-b border-sato-hairline bg-sato-recessed text-[0.625rem]/4 font-medium uppercase text-sato-ink-subtle">{formats.shortMonth.format(today)}</div>
             <div className="text-base/7 font-semibold tabular-nums text-sato-ink-strong">{formats.day.format(today)}</div>
-          </div>
+          </div>}
           <div aria-live="polite" aria-atomic="true" className="min-w-0">
             <h2 id={titleId} className="text-base/6 font-semibold text-sato-ink-strong">{title}</h2>
             <p className="text-xs text-sato-ink-subtle">{detail}</p>
@@ -196,7 +219,7 @@ function EventCalendarRoot<E extends CalendarEvent>(
       </div>
       {view === "month" && <MonthView context={context} start={range.start} end={range.end} />}
       {(view === "week" || view === "day") && (
-        <div className="flex h-[40rem] border-t border-sato-hairline">
+        <div className={cn("flex border-t border-sato-hairline", narrow ? "flex-col" : "h-[40rem]")}>
           <TimeGridView context={context} start={range.start} days={view === "week" ? 7 : 1} />
           {view === "day" && <DaySidebar context={context} locale={locale} weekStartsOn={weekStartsOn}>{daySidebar}</DaySidebar>}
         </div>
