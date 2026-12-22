@@ -13,6 +13,8 @@ export interface CalendarEvent {
 }
 
 export interface EventSpan<E extends CalendarEvent> {
+  /** Unique even when events share an id. */
+  key: string;
   event: E;
   /** Set only when the event ends after it starts. */
   end?: Date;
@@ -31,14 +33,18 @@ export interface WeekSegment<E extends CalendarEvent> {
 }
 
 export function eventSpans<E extends CalendarEvent>(events: readonly E[]): EventSpan<E>[] {
+  const seen = new Map<string, number>();
   return events
     .filter((event) => !Number.isNaN(+event.start))
     .map((event) => {
+      const count = seen.get(event.id) ?? 0;
+      seen.set(event.id, count + 1);
+      const key = `${event.id}-${count}`;
       const first = day(event.start);
       const start = event.allDay ? first : event.start;
       const end = event.end && (event.allDay ? day(event.end) : event.end);
-      if (!end || !(+end > +start)) return { event, first, last: first };
-      return { event, end, first, last: day(new Date(+end - 1)) };
+      if (!end || !(+end > +start)) return { key, event, first, last: first };
+      return { key, event, end, first, last: day(new Date(+end - 1)) };
     })
     .sort((a, b) =>
       +a.first - +b.first

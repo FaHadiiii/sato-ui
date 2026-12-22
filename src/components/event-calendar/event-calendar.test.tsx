@@ -264,3 +264,59 @@ it("moves focus to the day rather than an earlier more button", async () => {
   await user.keyboard("{ArrowRight}");
   expect(screen.getByRole("button", { name: "Friday, June 19, 2026" })).toHaveFocus();
 });
+
+it("lists timed events by when they begin on that day", () => {
+  render(<EventCalendar {...june} defaultView="list" events={[
+    { id: "night", title: "Night shift", start: at(10, 22), end: at(11, 6) },
+    { id: "early", title: "Early call", start: at(11, 5) },
+    standup,
+  ]} />);
+  const titles = (name: string) => within(screen.getByRole("region", { name })).getAllByRole("listitem")
+    .map((item) => item.querySelector(".truncate")?.textContent);
+  expect(titles("Wednesday, June 10, 2026")).toEqual(["Standup", "Night shift"]);
+  expect(titles("Thursday, June 11, 2026")).toEqual(["Night shift", "Early call"]);
+});
+
+it("shows only times for an event ending at midnight", () => {
+  render(<EventCalendar {...june} defaultView="list" events={[{ id: "party", title: "Party", start: at(12, 22), end: at(13) }]} />);
+  expect(screen.getByRole("listitem").querySelector('[aria-hidden="true"]')).toHaveTextContent(/^10:00 PM – 12:00 AMParty$/);
+});
+
+it("keeps its layers below the app's own", () => {
+  render(<EventCalendar {...june} events={[]} data-testid="calendar" />);
+  expect(screen.getByTestId("calendar")).toHaveClass("isolate");
+});
+
+it("waits for a controlled month before moving focus", async () => {
+  const user = userEvent.setup();
+  const props = { locale: "en-US", events: [], onDateClick: () => {} };
+  const { rerender } = render(<EventCalendar {...props} month={at(1)} />);
+  const start = screen.getByRole("button", { name: "Tuesday, June 30, 2026" });
+  await user.click(start);
+  await user.keyboard("{ArrowRight}");
+  expect(start).toHaveFocus();
+  rerender(<EventCalendar {...props} month={new Date(2026, 6, 1)} />);
+  expect(screen.getByRole("button", { name: "Wednesday, July 1, 2026" })).toHaveFocus();
+});
+
+it("falls back to default text for undefined labels", () => {
+  render(<EventCalendar {...june} events={calls(5)} labels={{ more: undefined, today: undefined }} />);
+  expect(screen.getByRole("button", { name: /^\+2 more/ })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Today" })).toBeInTheDocument();
+});
+
+it("keeps focus on an event when an earlier one is added", () => {
+  const props = { ...june, onEventClick: () => {} };
+  const { rerender } = render(<EventCalendar {...props} events={[standup]} />);
+  screen.getByRole("button", { name: /^Standup/ }).focus();
+  rerender(<EventCalendar {...props} events={[{ id: "new", title: "New", start: at(8, 9) }, standup]} />);
+  expect(screen.getByRole("button", { name: /^Standup/ })).toHaveFocus();
+});
+
+it("highlights events on hover only when they can be clicked", () => {
+  const props = { ...june, events: [standup] };
+  const { container, rerender } = render(<EventCalendar {...props} />);
+  expect(container.querySelector("[data-calendar-item] .hover\\:bg-sato-tint")).toBeNull();
+  rerender(<EventCalendar {...props} onEventClick={() => {}} />);
+  expect(container.querySelector("[data-calendar-item] .hover\\:bg-sato-tint")).not.toBeNull();
+});

@@ -95,7 +95,8 @@ function ItemContent({ name, children }: Pick<CalendarItemProps, "name" | "child
   </>;
 }
 
-const itemClassName = "cursor-pointer text-start outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sato-focus";
+// Draw the focus ring above the content, which would otherwise paint over an inset ring.
+const itemClassName = "relative cursor-pointer text-start outline-none focus-visible:after:absolute focus-visible:after:inset-0 focus-visible:after:rounded-[inherit] focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-sato-focus";
 
 function CalendarItem({ name, onClick, className, style, children }: CalendarItemProps) {
   const content = <ItemContent name={name}>{children}</ItemContent>;
@@ -104,7 +105,7 @@ function CalendarItem({ name, onClick, className, style, children }: CalendarIte
       className={cn(itemClassName, className)}>
       {content}
     </button>
-  ) : <div data-calendar-item="" style={style} className={className}>{content}</div>;
+  ) : <div data-calendar-item="" style={style} className={cn("relative", className)}>{content}</div>;
 }
 
 function EventCalendarRoot<E extends CalendarEvent>(
@@ -115,7 +116,10 @@ function EventCalendarRoot<E extends CalendarEvent>(
   }: EventCalendarProps<E>,
   ref: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const labels = { ...defaultLabels, ...customLabels };
+  const labels = {
+    ...defaultLabels,
+    ...Object.fromEntries(Object.entries(customLabels ?? {}).filter(([, label]) => label != null)),
+  } as Required<EventCalendarLabels>;
   const today = day(new Date());
   const [visibleMonth, setVisibleMonth] = React.useState(() => monthStart(defaultMonth ?? today));
   const [localView, setLocalView] = React.useState(defaultView);
@@ -149,9 +153,11 @@ function EventCalendarRoot<E extends CalendarEvent>(
   }
 
   React.useLayoutEffect(() => {
-    if (!focusAfterChange.current) return;
+    // A controlled month may update later, or not at all. Until it does, leave focus where it is.
+    if (!focusAfterChange.current || +monthStart(focusedDay) !== +month) return;
     focusAfterChange.current = false;
-    grid.current?.querySelector<HTMLButtonElement>('[data-calendar-day][tabindex="0"]')?.focus();
+    if (!grid.current?.contains(document.activeElement)) return;
+    grid.current.querySelector<HTMLButtonElement>('[data-calendar-day][tabindex="0"]')?.focus();
   }, [focusedDay, +month]);
 
   function onDayKey(event: React.KeyboardEvent, date: Date) {
@@ -200,14 +206,14 @@ function EventCalendarRoot<E extends CalendarEvent>(
     return hour.resolvedOptions().hour12 && date.getMinutes() === 0 ? hour.format(date) : time.format(date);
   }
 
-  function renderSegment({ item, columns, row, continuesBefore, continuesAfter }: WeekSegment<E>, index: number) {
+  function renderSegment({ item, columns, row, continuesBefore, continuesAfter }: WeekSegment<E>) {
     const { event, first, last } = item;
     const tone = event.tone ?? "neutral";
     const isBar = event.allDay || +first !== +last;
     const startInset = continuesBefore ? 0 : 0.25;
     const endInset = continuesAfter ? 0 : 0.25;
     return (
-      <CalendarItem key={`${event.id}-${index}`} name={eventName(item)}
+      <CalendarItem key={item.key} name={eventName(item)}
         onClick={onEventClick && (() => onEventClick(event))}
         className={cn(
           "absolute z-10 overflow-hidden bg-sato-base text-xs text-sato-ink",
@@ -220,7 +226,7 @@ function EventCalendarRoot<E extends CalendarEvent>(
           insetInlineStart: `${startInset}rem`,
           width: `calc(${columns * 100}% - ${startInset + endInset}rem)`,
         }}>
-        <span className={cn("flex size-full min-w-0 items-center gap-1 px-1.5", isBar ? cn("font-medium", barTones[tone]) : "hover:bg-sato-tint")}>
+        <span className={cn("flex size-full min-w-0 items-center gap-1 px-1.5", isBar ? cn("font-medium", barTones[tone]) : onEventClick && "hover:bg-sato-tint")}>
           {renderEvent ? renderEvent(event, { view }) : <>
             {!isBar && <span className={cn("size-1.5 shrink-0 rounded-full", dotTones[tone])} />}
             {!isBar && <span dir="auto" className="shrink-0 tabular-nums text-sato-ink-subtle">{compactTime(event.start)}</span>}
@@ -234,13 +240,20 @@ function EventCalendarRoot<E extends CalendarEvent>(
   /** The part of the event's time that falls on this day, or undefined when it fills the day. */
   function timeOnDay({ event, first, last, end }: EventSpan<E>, date: Date) {
     if (event.allDay || (+first < +date && +date < +last)) return undefined;
-    if (end && +first === +last) return time.formatRange(event.start, end);
+    if (end && +first === +last) {
+      // formatRange adds both dates when the end is midnight, on the next calendar day.
+      return sameDay(end, first) ? time.formatRange(event.start, end) : `${time.format(event.start)} – ${time.format(end)}`;
+    }
     return end && +date === +last ? `– ${time.format(end)}` : time.format(event.start);
   }
 
   function eventsByDay(date: Date) {
     const items = spansOnDay(spans, date).map((item) => ({ item, when: timeOnDay(item, date) }));
-    return [...items.filter(({ when }) => when == null), ...items.filter(({ when }) => when != null)];
+    const begins = ({ event }: EventSpan<E>) => Math.max(+event.start, +date);
+    return [
+      ...items.filter(({ when }) => when == null),
+      ...items.filter(({ when }) => when != null).sort((a, b) => begins(a.item) - begins(b.item)),
+    ];
   }
 
   function renderRow(event: E, when = labels.allDay) {
@@ -262,14 +275,14 @@ function EventCalendarRoot<E extends CalendarEvent>(
           style={{ top: `${dateHeight + visibleRows * rowHeight}rem`, height: `${rowHeight - 0.125}rem` }}>{more}</button>
       }>
         <ul className="-mx-2 mt-2 max-h-64 overflow-y-auto">
-          {eventsByDay(date).map(({ item, when }, index) => {
+          {eventsByDay(date).map(({ item, when }) => {
             const content = <ItemContent name={eventName(item)}>
               {renderRow(item.event, when)}
             </ItemContent>;
-            return <li key={`${item.event.id}-${index}`}>
+            return <li key={item.key}>
               {onEventClick
                 ? <PopoverClose className={cn(itemClassName, rowClassName, "hover:bg-sato-tint")} onClick={() => onEventClick(item.event)}>{content}</PopoverClose>
-                : <div className={rowClassName}>{content}</div>}
+                : <div className={cn("relative", rowClassName)}>{content}</div>}
             </li>;
           })}
         </ul>
@@ -303,7 +316,7 @@ function EventCalendarRoot<E extends CalendarEvent>(
               className={cn(dayProps.className, "cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-sato-focus", !isToday && "hover:bg-sato-tint")} />
           ) : <span {...dayProps} />}
         </div>
-        {segments.map((segment, index) => segment.column === column && segment.row < visibleRows && renderSegment(segment, index))}
+        {segments.map((segment) => segment.column === column && segment.row < visibleRows && renderSegment(segment))}
         {hidden > 0 && renderMore(date, hidden)}
       </td>
     );
@@ -348,8 +361,8 @@ function EventCalendarRoot<E extends CalendarEvent>(
               <h3 id={headingId} aria-current={+date === +today ? "date" : undefined}
                 className="bg-sato-recessed px-3 py-1.5 text-xs font-medium text-sato-ink-subtle aria-[current=date]:text-sato-ink-strong">{fullDate.format(date)}</h3>
               <ul className="p-1">
-                {items.map(({ item, when }, index) => (
-                  <li key={`${item.event.id}-${index}`}>
+                {items.map(({ item, when }) => (
+                  <li key={item.key}>
                     <CalendarItem name={eventName(item)} onClick={onEventClick && (() => onEventClick(item.event))}
                       className={cn("block w-full rounded-sato-sm px-2 py-1.5", onEventClick && "hover:bg-sato-tint")}>
                       {renderRow(item.event, when)}
@@ -365,7 +378,7 @@ function EventCalendarRoot<E extends CalendarEvent>(
   }
 
   return (
-    <div ref={ref} className={cn("min-w-0 overflow-hidden rounded-sato-card border border-sato-line bg-sato-base text-sm text-sato-ink", className)} {...props}>
+    <div ref={ref} className={cn("isolate min-w-0 overflow-hidden rounded-sato-card border border-sato-line bg-sato-base text-sm text-sato-ink", className)} {...props}>
       <div className="flex flex-wrap items-center gap-2 p-3">
         <Button variant="secondary" size="sm" onClick={() => showMonth(today)}>{labels.today}</Button>
         <div className="flex items-center">
