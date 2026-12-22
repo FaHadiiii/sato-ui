@@ -8,7 +8,7 @@ const hourHeight = 4;
 const minMinutes = 30;
 const allDayInset = 0.125;
 const gutterWidth = 3.5;
-const gutterClassName = "sticky start-0 w-14 shrink-0 bg-sato-base";
+const gutterClassName = "sticky start-0 w-14 shrink-0 bg-sato-layer-panel";
 const slots = Array.from({ length: 48 }, (_, index) => index);
 
 const slotTime = (date: Date, slot: number) => new Date(date.getFullYear(), date.getMonth(), date.getDate(), 0, slot * 30);
@@ -118,7 +118,7 @@ export function TimeGridView<E extends CalendarEvent>({ context, start, days }: 
           insetInlineStart: `${(column / columns) * 100}%`,
           width: `${100 / columns}%`,
         }}>
-        <span className="size-full overflow-hidden rounded-[inherit] bg-sato-base">
+        <span className="size-full overflow-hidden rounded-[inherit] bg-sato-layer-panel">
           <span className={cn(
             "flex size-full min-w-0 rounded-[inherit] border px-1 py-0.5",
             to - from < 45 ? "items-center gap-1" : "flex-col",
@@ -143,7 +143,7 @@ export function TimeGridView<E extends CalendarEvent>({ context, start, days }: 
       className={cn("relative min-w-0 overflow-auto outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sato-focus", narrow ? "h-[40rem]" : "flex-1")}>
       <div className={cn(narrow && days > 1 && "min-w-[44rem]")}>
         {(days > 1 || allDayRows > 0) && (
-          <div className="sticky top-0 z-30 border-b border-sato-line bg-sato-base">
+          <div className="sticky top-0 z-30 border-b border-sato-line bg-sato-layer-panel">
             {days > 1 && <div className="flex">
               <div className={cn(gutterClassName, "z-20")} />
               {dates.map(renderHeading)}

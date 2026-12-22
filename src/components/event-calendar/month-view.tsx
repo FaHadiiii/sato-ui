@@ -76,7 +76,7 @@ export function MonthView<E extends CalendarEvent>({ context, start, end }: Mont
     return (
       <td key={column} role="gridcell"
         aria-selected={+date === +selected} onClick={(event) => onDayClick(event, date)}
-        className={cn("relative cursor-pointer border-t border-sato-hairline p-0 align-top not-first:border-s", !inMonth(date) && "bg-sato-recessed")}
+        className={cn("relative cursor-pointer border-t border-sato-hairline p-0 align-top not-first:border-s", !inMonth(date) && "bg-sato-recessed/40")}
         style={{ height: `${narrow ? 3.5 : dateHeight + rows * rowHeight}rem` }}>
         <div className={cn("flex p-1", narrow && "justify-center")}>
           <button type="button" data-calendar-day="" aria-current={isToday ? "date" : undefined} aria-label={[formats.fullDate.format(date), ...dayEvents.map(({ item }) => item.event.title)].join(", ")}
@@ -109,7 +109,7 @@ export function MonthView<E extends CalendarEvent>({ context, start, end }: Mont
           {weekdays.map((offset) => {
             const date = day(start, offset);
             return <th key={offset} scope="col" abbr={formats.longWeekday.format(date)}
-              className="border-t border-sato-hairline py-1.5 text-center not-first:border-s text-xs font-normal text-sato-ink-subtle">{formats.shortWeekday.format(date)}</th>;
+              className="border-sato-hairline py-1.5 text-center not-first:border-s text-xs font-normal text-sato-ink-subtle">{formats.shortWeekday.format(date)}</th>;
           })}
         </tr></thead>
         <tbody>

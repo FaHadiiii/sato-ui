@@ -160,7 +160,7 @@ export function EventChip<E extends CalendarEvent>({ context, segment, offset = 
     <CalendarItem name={eventName(item, formats)} onClick={openEvent && ((click) => openEvent(event, click.currentTarget))}
       className={cn(
         // Some tints are translucent, so keep the grid lines from showing through.
-        "absolute z-10 overflow-hidden bg-sato-base text-xs",
+        "absolute z-10 overflow-hidden bg-sato-layer-panel text-xs",
         !continuesBefore && "rounded-s-sato-sm",
         !continuesAfter && "rounded-e-sato-sm",
         className,

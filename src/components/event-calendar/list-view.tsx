@@ -29,7 +29,7 @@ export function ListView<E extends CalendarEvent>({ context, locale }: ListViewP
   }
 
   return (
-    <div role="group" aria-label={context.ariaLabel} aria-labelledby={context.labelledBy} className="border-t border-sato-hairline">
+    <div role="group" aria-label={context.ariaLabel} aria-labelledby={context.labelledBy}>
       {days.length === 0 && <div className="p-3"><Empty heading={labels.empty} /></div>}
       {days.map(({ date, items }) => {
         const headingId = `${id}-${date.getDate()}`;
@@ -37,7 +37,7 @@ export function ListView<E extends CalendarEvent>({ context, locale }: ListViewP
         return (
           <section key={+date} aria-labelledby={headingId} className="flex not-first:border-t not-first:border-sato-hairline">
             <h3 id={headingId} aria-current={isToday ? "date" : undefined} className="sr-only">{formats.fullDate.format(date)}</h3>
-            <div aria-hidden="true" className={cn("flex shrink-0 flex-col items-center gap-0.5 border-e border-sato-hairline bg-sato-recessed py-2.5", narrow ? "w-14" : "w-20")}>
+            <div aria-hidden="true" className={cn("flex shrink-0 flex-col items-center gap-0.5 border-e border-sato-hairline bg-sato-recessed/40 py-2.5", narrow ? "w-14" : "w-20")}>
               <span className="text-xs text-sato-ink-subtle">{formats.shortWeekday.format(date)}</span>
               <span className={cn(
                 "inline-flex h-7 min-w-7 items-center justify-center rounded-sato-control px-1 text-base font-semibold tabular-nums",

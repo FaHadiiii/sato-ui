@@ -899,3 +899,12 @@ it("explains each row of the list", () => {
   ]} />);
   expect(rows("Tuesday, June 30, 2026")).toEqual(["All dayOffsiteHari 2/4"]);
 });
+
+it.each(["month", "week", "day", "list"] as const)("sits in a layered card in %s view", (view) => {
+  render(<EventCalendar {...june} view={view} events={[standup]} data-testid="calendar" />);
+  const root = screen.getByTestId("calendar");
+  expect(root).toHaveClass("bg-sato-layer-shell");
+  const panel = root.querySelector(".bg-sato-layer-panel[data-calendar-panel]")!;
+  expect(panel).not.toContainElement(screen.getByRole("heading", { level: 2 }));
+  expect(panel).toHaveTextContent("Wed");
+});

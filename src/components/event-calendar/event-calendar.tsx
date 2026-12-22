@@ -1,6 +1,7 @@
 import * as React from "react";
 import { RiAddLine, RiArrowLeftSLine, RiArrowRightSLine } from "@remixicon/react";
 import { cn } from "../../lib/cn";
+import { layerPanelClassName, layerShellClassName } from "../../lib/layer";
 import { changeMonth, day, monthStart } from "../../lib/date";
 import { FieldContext } from "../../lib/field-context";
 import { Button } from "../button";
@@ -247,11 +248,11 @@ function EventCalendarRoot<E extends CalendarEvent>(
   };
 
   return (
-    <div ref={root} className={cn("isolate min-w-0 overflow-hidden rounded-sato-card border border-sato-line bg-sato-base text-sm text-sato-ink", className)} {...props}>
+    <div ref={root} className={cn(layerShellClassName, "isolate min-w-0 text-sm text-sato-ink", className)} {...props}>
       <div className={cn("flex gap-3 p-3", narrow ? "flex-col" : "flex-wrap items-center justify-between")}>
         <div className="flex min-w-0 items-center gap-3">
           {!narrow && <div data-calendar-today="" aria-hidden="true"
-            className="w-12 shrink-0 overflow-hidden rounded-sato-control border border-sato-line text-center">
+            className="w-12 shrink-0 overflow-hidden rounded-sato-control border border-sato-line bg-sato-layer-panel text-center">
             <div className="border-b border-sato-hairline bg-sato-recessed text-[0.625rem]/4 font-medium uppercase text-sato-ink-subtle">{formats.shortMonth.format(today)}</div>
             <div className="text-base/7 font-semibold tabular-nums text-sato-ink-strong">{formats.day.format(today)}</div>
           </div>}
@@ -285,14 +286,16 @@ function EventCalendarRoot<E extends CalendarEvent>(
           )}
         </div>
       </div>
-      {view === "month" && <MonthView context={context} start={range.start} end={range.end} />}
-      {(view === "week" || view === "day") && (
-        <div className={cn("flex border-t border-sato-hairline", narrow ? "flex-col" : "h-[40rem]")}>
-          <TimeGridView context={context} start={range.start} days={view === "week" ? 7 : 1} />
-          {view === "day" && <DaySidebar context={context} locale={locale} weekStartsOn={weekStartsOn}>{daySidebar}</DaySidebar>}
-        </div>
-      )}
-      {view === "list" && <ListView context={context} locale={locale} />}
+      <div data-calendar-panel="" className={cn(layerPanelClassName, "overflow-hidden")}>
+        {view === "month" && <MonthView context={context} start={range.start} end={range.end} />}
+        {(view === "week" || view === "day") && (
+          <div className={cn("flex", narrow ? "flex-col" : "h-[40rem]")}>
+            <TimeGridView context={context} start={range.start} days={view === "week" ? 7 : 1} />
+            {view === "day" && <DaySidebar context={context} locale={locale} weekStartsOn={weekStartsOn}>{daySidebar}</DaySidebar>}
+          </div>
+        )}
+        {view === "list" && <ListView context={context} locale={locale} />}
+      </div>
       {(eventDetails || onEventSave || onEventDelete) && (
         <EventEditor context={context} labels={editingLabels} locale={locale} events={events}
           open={open} setOpen={setOpen} rangeKey={rangeKey} root={root} onEventSave={onEventSave} onEventDelete={onEventDelete} toastManager={toastManager} />

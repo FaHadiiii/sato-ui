@@ -37,7 +37,7 @@ export function DaySidebar<E extends CalendarEvent>({ context, locale, weekStart
   return (
     <div className={cn("shrink-0 border-sato-line", narrow ? "border-t" : "flex w-64 flex-col overflow-y-auto border-s")}>
       {!narrow && <FieldContext.Provider value={null}>
-        <DatePicker aria-label={labels.day} className="w-full shrink-0 rounded-none border-0 p-3"
+        <DatePicker aria-label={labels.day} className="w-full shrink-0 rounded-none border-0 bg-transparent p-3"
           selected={date} onChange={selectDate} locale={locale} weekStartsOn={weekStartsOn} labels={labels.datePicker}
           month={browsed.month} dayMarker={markDay}
           onMonthChange={(month) => setBrowsed({ month, selected: +date })} />
