@@ -1,5 +1,5 @@
 import * as React from "react";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { EventCalendar } from "./index";
@@ -142,4 +142,45 @@ it("keeps focus when crossing into another month", async () => {
   await user.keyboard("{ArrowRight}");
   expect(onMonthChange).toHaveBeenCalledExactlyOnceWith(new Date(2026, 6, 1));
   expect(screen.getByRole("button", { name: "Wednesday, July 1, 2026" })).toHaveFocus();
+});
+
+const calls = (count: number) => Array.from({ length: count }, (_, index) => ({
+  id: String(index), title: `Call ${index + 1}`, start: at(10, 9 + index),
+}));
+
+it("collects extra events behind a more button", async () => {
+  render(<EventCalendar {...june} events={calls(5)} onEventClick={() => {}} />);
+  expect(screen.getAllByRole("button", { name: /^Call/ })).toHaveLength(3);
+  await userEvent.click(screen.getByRole("button", { name: /^\+2 more, .*June 10, 2026/ }));
+  const dialog = await screen.findByRole("dialog", { name: "Wednesday, June 10, 2026" });
+  expect(within(dialog).getAllByRole("button", { name: /^Call/ })).toHaveLength(5);
+});
+
+it("counts hidden multi-day events on every day they cover", () => {
+  render(<EventCalendar {...june} maxEventsPerDay={1} events={[
+    { id: "a", title: "A", start: at(8), end: at(11), allDay: true },
+    { id: "b", title: "B", start: at(9), end: at(11), allDay: true },
+  ]} />);
+  expect(screen.getAllByRole("button", { name: /^\+1 more/ }).map((button) => button.getAttribute("aria-label")))
+    .toEqual(["+1 more, Tuesday, June 9, 2026", "+1 more, Wednesday, June 10, 2026"]);
+});
+
+it("closes the popover and reports the chosen event once", async () => {
+  const user = userEvent.setup();
+  const onDateClick = vi.fn();
+  const onEventClick = vi.fn();
+  const events = calls(5);
+  render(<EventCalendar {...june} events={events} onDateClick={onDateClick} onEventClick={onEventClick} />);
+  await user.click(screen.getByRole("button", { name: /^\+2 more/ }));
+  const dialog = await screen.findByRole("dialog");
+  await user.click(within(dialog).getByRole("heading"));
+  await user.click(within(dialog).getByRole("button", { name: /^Call 5/ }));
+  expect(onEventClick).toHaveBeenCalledExactlyOnceWith(events[4]);
+  expect(onDateClick).not.toHaveBeenCalled();
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+});
+
+it.each([[0, 1], [NaN, 3], [Infinity, 5]])("turns a limit of %s into %s visible events", (limit, visible) => {
+  render(<EventCalendar {...june} events={calls(5)} maxEventsPerDay={limit} onEventClick={() => {}} />);
+  expect(screen.getAllByRole("button", { name: /^Call/ })).toHaveLength(visible);
 });

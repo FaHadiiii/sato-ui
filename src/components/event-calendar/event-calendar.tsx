@@ -4,7 +4,8 @@ import { cn } from "../../lib/cn";
 import { changeMonth, day, monthStart, sameDay } from "../../lib/date";
 import { Button } from "../button";
 import { ButtonGroup } from "../button-group";
-import { eventSpans, layoutWeek, type CalendarEvent, type CalendarEventTone, type EventSpan, type WeekSegment } from "./layout";
+import { Popover, PopoverClose } from "../popover";
+import { eventSpans, layoutWeek, spansOnDay, type CalendarEvent, type CalendarEventTone, type EventSpan, type WeekSegment } from "./layout";
 
 export type EventCalendarView = "month" | "list";
 
@@ -86,14 +87,20 @@ interface CalendarItemProps {
   children: React.ReactNode;
 }
 
-function CalendarItem({ name, onClick, className, style, children }: CalendarItemProps) {
-  const content = <>
+function ItemContent({ name, children }: Pick<CalendarItemProps, "name" | "children">) {
+  return <>
     <span className="sr-only">{name}</span>
     <span aria-hidden="true" className="flex size-full min-w-0 items-center">{children}</span>
   </>;
+}
+
+const itemClassName = "cursor-pointer text-start outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sato-focus";
+
+function CalendarItem({ name, onClick, className, style, children }: CalendarItemProps) {
+  const content = <ItemContent name={name}>{children}</ItemContent>;
   return onClick ? (
     <button type="button" data-calendar-item="" style={style} onClick={onClick}
-      className={cn("cursor-pointer text-start outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sato-focus", className)}>
+      className={cn(itemClassName, className)}>
       {content}
     </button>
   ) : <div data-calendar-item="" style={style} className={className}>{content}</div>;
@@ -113,6 +120,7 @@ function EventCalendarRoot<E extends CalendarEvent>(
   const [localView, setLocalView] = React.useState(defaultView);
   const month = controlledMonth ? monthStart(controlledMonth) : visibleMonth;
   const view = controlledView ?? localView;
+  const visibleRows = Number.isNaN(maxEventsPerDay) ? 3 : Math.max(1, Math.trunc(maxEventsPerDay));
   const [focusedDay, setFocusedDay] = React.useState(today);
   const activeDay = +monthStart(focusedDay) === +month ? focusedDay
     : +monthStart(today) === +month ? today : month;
@@ -215,7 +223,44 @@ function EventCalendarRoot<E extends CalendarEvent>(
     );
   }
 
+  function renderRow(event: E, when: string) {
+    return renderEvent ? renderEvent(event, { view }) : <>
+      <span className={cn("me-2 size-1.5 shrink-0 rounded-full", dotTones[event.tone ?? "neutral"])} />
+      <span className="me-2 shrink-0 tabular-nums text-sato-ink-subtle">{when}</span>
+      <span className="truncate">{event.title}</span>
+    </>;
+  }
+
+  function renderMore(date: Date, count: number) {
+    const title = fullDate.format(date);
+    const more = labels.more(count);
+    const rowClassName = "block w-full rounded-sato-sm px-2 py-1.5";
+    return (
+      <Popover title={title} className="w-72" trigger={
+        <button type="button" data-calendar-item="" aria-label={`${more}, ${title}`}
+          className={cn(itemClassName, "absolute inset-x-1 truncate rounded-sato-sm px-1.5 text-xs text-sato-ink-subtle hover:bg-sato-tint")}
+          style={{ top: `${dateHeight + visibleRows * rowHeight}rem`, height: `${rowHeight - 0.125}rem` }}>{more}</button>
+      }>
+        <ul className="-mx-2 mt-2 max-h-64 overflow-y-auto">
+          {spansOnDay(spans, date).map((item, index) => {
+            const content = <ItemContent name={eventName(item)}>
+              {renderRow(item.event, item.event.allDay ? labels.allDay : time.format(item.event.start))}
+            </ItemContent>;
+            return <li key={`${item.event.id}-${index}`}>
+              {onEventClick
+                ? <PopoverClose className={cn(itemClassName, rowClassName, "hover:bg-sato-tint")} onClick={() => onEventClick(item.event)}>{content}</PopoverClose>
+                : <div className={rowClassName}>{content}</div>}
+            </li>;
+          })}
+        </ul>
+      </Popover>
+    );
+  }
+
   function renderDay(date: Date, column: number, segments: WeekSegment<E>[]) {
+    const hidden = segments.filter((segment) => segment.row >= visibleRows
+      && segment.column <= column && column < segment.column + segment.columns).length;
+    const rows = Math.min(visibleRows + 1, Math.max(4, ...segments.map(({ row }) => row + 1)));
     const isToday = +date === +today;
     const dayProps = {
       "aria-current": isToday ? "date" as const : undefined,
@@ -230,7 +275,7 @@ function EventCalendarRoot<E extends CalendarEvent>(
       <td key={column} role="gridcell"
         onClick={onDateClick && ((event) => onDayClick(event, date))}
         className={cn("relative border-t border-sato-hairline p-0 align-top not-first:border-s", onDateClick && "cursor-pointer")}
-        style={{ height: `${dateHeight + (maxEventsPerDay + 1) * rowHeight}rem` }}>
+        style={{ height: `${dateHeight + rows * rowHeight}rem` }}>
         <div className="flex justify-end p-1">
           {onDateClick ? (
             <button type="button" {...dayProps} aria-label={fullDate.format(date)} tabIndex={sameDay(activeDay, date) ? 0 : -1}
@@ -238,7 +283,8 @@ function EventCalendarRoot<E extends CalendarEvent>(
               className={cn(dayProps.className, "cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-sato-focus", !isToday && "hover:bg-sato-tint")} />
           ) : <span {...dayProps} />}
         </div>
-        {segments.map((segment, index) => segment.column === column && renderSegment(segment, index))}
+        {segments.map((segment, index) => segment.column === column && segment.row < visibleRows && renderSegment(segment, index))}
+        {hidden > 0 && renderMore(date, hidden)}
       </td>
     );
   }
