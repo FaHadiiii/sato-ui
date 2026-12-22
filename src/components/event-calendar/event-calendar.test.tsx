@@ -594,3 +594,85 @@ it("reports an event clicked in the time grid", async () => {
   expect(onEventClick).toHaveBeenCalledExactlyOnceWith(standup);
   expect(onDateClick).not.toHaveBeenCalled();
 });
+
+const slot = (date: Date) => screen.getByRole("button", { name: new Intl.DateTimeFormat("en-US", { dateStyle: "full", timeStyle: "short" }).format(date) });
+
+it("reports a clicked half hour", async () => {
+  const calls: unknown[] = [];
+  render(<EventCalendar {...week} events={[]} onDateChange={(date) => calls.push(date)} onDateClick={(...args) => calls.push(args)} />);
+  await userEvent.click(slot(at(11, 14, 30)));
+  expect(calls).toEqual([at(11), [at(11, 14, 30), { allDay: false }]]);
+});
+
+it("has no slots without a handler", () => {
+  const { container } = render(<EventCalendar {...week} events={[]} />);
+  expect(container.querySelector("[data-calendar-slot]")).toBeNull();
+});
+
+it("moves between slots with the keyboard", async () => {
+  const user = userEvent.setup();
+  const onDateChange = vi.fn();
+  const { container } = render(<EventCalendar {...week} events={[]} onDateChange={onDateChange} onDateClick={() => {}} />);
+  const tabStops = container.querySelectorAll('[data-calendar-slot][tabindex="0"]');
+  expect(tabStops).toHaveLength(1);
+  expect(tabStops[0]).toBe(slot(at(10, 9)));
+  act(() => slot(at(10, 9)).focus());
+  for (const [key, date] of [
+    ["{ArrowDown}", at(10, 9, 30)],
+    ["{ArrowRight}", at(11, 9, 30)],
+    ["{Home}", at(7, 9, 30)],
+    ["{End}", at(13, 9, 30)],
+  ] as const) {
+    await user.keyboard(key);
+    expect(slot(date)).toHaveFocus();
+    expect(container.querySelectorAll('[data-calendar-slot][tabindex="0"]')).toHaveLength(1);
+  }
+  expect(onDateChange).not.toHaveBeenCalled();
+  await user.keyboard("{ArrowRight}");
+  expect(onDateChange).toHaveBeenLastCalledWith(at(14));
+  expect(slot(at(14, 9, 30))).toHaveFocus();
+  await user.keyboard("{PageUp}");
+  expect(slot(at(7, 9, 30))).toHaveFocus();
+});
+
+it("moves by a day with page keys in day view", async () => {
+  const user = userEvent.setup();
+  render(<EventCalendar {...week} defaultView="day" events={[]} onDateClick={() => {}} />);
+  act(() => slot(at(10, 9)).focus());
+  await user.keyboard("{PageDown}");
+  expect(slot(at(11, 9))).toHaveFocus();
+  await user.keyboard("{ArrowLeft}");
+  expect(slot(at(10, 9))).toHaveFocus();
+});
+
+it("stays within the day at its ends", async () => {
+  const user = userEvent.setup();
+  render(<EventCalendar {...week} events={[]} onDateClick={() => {}} />);
+  await user.click(slot(at(10)));
+  await user.keyboard("{ArrowUp}");
+  expect(slot(at(10))).toHaveFocus();
+  await user.click(slot(at(10, 23, 30)));
+  await user.keyboard("{ArrowDown}");
+  expect(slot(at(10, 23, 30))).toHaveFocus();
+});
+
+it("handles the day clocks jump forward", async () => {
+  const timeZone = process.env.TZ;
+  process.env.TZ = "America/New_York";
+  try {
+    const user = userEvent.setup();
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { container } = render(<EventCalendar locale="en-US" defaultView="day" defaultDate={new Date(2026, 2, 8)} events={[]} onDateClick={() => {}} />);
+    const buttons = [...container.querySelectorAll<HTMLElement>("[data-calendar-slot]")];
+    expect(buttons).toHaveLength(48);
+    act(() => buttons[18].focus());
+    for (let index = 17; index >= 2; index--) {
+      await user.keyboard("{ArrowUp}");
+      expect(buttons[index]).toHaveFocus();
+    }
+    expect(error).not.toHaveBeenCalled();
+  } finally {
+    if (timeZone === undefined) delete process.env.TZ;
+    else process.env.TZ = timeZone;
+  }
+});

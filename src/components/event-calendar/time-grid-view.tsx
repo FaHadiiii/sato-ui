@@ -1,7 +1,7 @@
 import * as React from "react";
 import { cn } from "../../lib/cn";
 import { day } from "../../lib/date";
-import { CalendarItem, chipTones, compactTime, EventChip, eventName, MoreEvents, rowHeight, type CalendarContext } from "./event-item";
+import { CalendarItem, chipTones, compactTime, EventChip, eventName, MoreEvents, rowHeight, useFocusAfterChange, type CalendarContext } from "./event-item";
 import { fillsDays, layoutDays, layoutTimes, type CalendarEvent, type TimedBlock } from "./layout";
 
 const hourHeight = 4;
@@ -10,6 +10,7 @@ const allDayInset = 0.125;
 const gutterClassName = "sticky start-0 w-14 shrink-0 bg-sato-base";
 const slots = Array.from({ length: 48 }, (_, index) => index);
 
+const slotTime = (date: Date, slot: number) => new Date(date.getFullYear(), date.getMonth(), date.getDate(), 0, slot * 30);
 const toRem = (minutes: number) => `${(minutes / 60) * hourHeight}rem`;
 
 interface TimeGridViewProps<E extends CalendarEvent> {
@@ -19,12 +20,14 @@ interface TimeGridViewProps<E extends CalendarEvent> {
 }
 
 export function TimeGridView<E extends CalendarEvent>({ context, start, days }: TimeGridViewProps<E>) {
-  const { spans, now, today, labels, formats, views, visibleRows, selectDate, showView, onEventClick, onDateClick, renderEvent, view } = context;
+  const { spans, date: selected, now, today, labels, formats, views, visibleRows, selectDate, showView, onEventClick, onDateClick, renderEvent, view } = context;
   const scroller = React.useRef<HTMLDivElement>(null);
   const dates = Array.from({ length: days }, (_, index) => day(start, index));
   const allDaySpans = spans.filter(fillsDays);
   const segments = layoutDays(allDaySpans, start, days);
   const allDayRows = Math.min(visibleRows + 1, Math.max(0, ...segments.map(({ row }) => row + 1)));
+
+  const headingHeight = (days > 1 ? 2.125 : 0) + (allDayRows > 0 ? allDayRows * rowHeight + allDayInset * 2 : 0);
 
   React.useLayoutEffect(() => {
     if (!scroller.current) return;
@@ -34,6 +37,38 @@ export function TimeGridView<E extends CalendarEvent>({ context, start, days }: 
     scroller.current.scrollTop = hour * hourHeight * rem;
     // Moving to another week or day keeps the reader's place.
   }, [days]);
+
+  // Slots are known by day and index: when clocks change, two of them can share a time.
+  const [focus, setFocus] = React.useState({ day: selected, slot: 18, selected: +selected });
+  const activeDay = focus.selected === +selected && dates.some((date) => +date === +focus.day) ? focus.day : selected;
+  const focusOn = useFocusAfterChange(scroller, '[data-calendar-slot][tabindex="0"]', +activeDay + focus.slot);
+
+  function onSlotKey(event: React.KeyboardEvent, date: Date, slot: number) {
+    let next = date;
+    let nextSlot = slot;
+    switch (event.key) {
+      case "ArrowUp": nextSlot = Math.max(0, slot - 1); break;
+      case "ArrowDown": nextSlot = Math.min(slots.length - 1, slot + 1); break;
+      case "ArrowLeft": next = day(date, -1); break;
+      case "ArrowRight": next = day(date, 1); break;
+      case "Home": next = dates[0]; break;
+      case "End": next = dates[days - 1]; break;
+      case "PageUp": next = day(date, -days); break;
+      case "PageDown": next = day(date, days); break;
+      default: return;
+    }
+    event.preventDefault();
+    const visible = dates.some((shown) => +shown === +next);
+    focusOn(+next + nextSlot);
+    setFocus({ day: next, slot: nextSlot, selected: visible ? +selected : +next });
+    if (!visible) selectDate(next);
+  }
+
+  function onSlotClick(date: Date, slot: number) {
+    setFocus({ day: date, slot, selected: +date });
+    selectDate(date);
+    onDateClick?.(slotTime(date, slot), { allDay: false });
+  }
 
   function renderHeading(date: Date) {
     const isToday = +date === +today;
@@ -86,6 +121,8 @@ export function TimeGridView<E extends CalendarEvent>({ context, start, days }: 
   return (
     <div ref={scroller} data-calendar-scroll="" role="group" aria-label={context.ariaLabel} aria-labelledby={context.labelledBy}
       tabIndex={onDateClick || onEventClick ? undefined : 0}
+      // Keeps focused items clear of the fixed headings.
+      style={{ scrollPaddingTop: `${headingHeight}rem`, scrollPaddingInlineStart: "3.5rem" }}
       className="relative h-[40rem] overflow-auto border-t border-sato-hairline outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sato-focus">
       {(days > 1 || allDayRows > 0) && (
         <div className="sticky top-0 z-30 border-b border-sato-line bg-sato-base">
@@ -125,10 +162,18 @@ export function TimeGridView<E extends CalendarEvent>({ context, start, days }: 
           return (
             <div key={+date} role="group" aria-label={formats.fullDate.format(date)} aria-current={isToday && days === 1 ? "date" : undefined}
               className="relative min-w-0 flex-1 border-s border-sato-hairline">
-              {slots.map((slot) => (
-                <div key={slot} style={{ height: `${hourHeight / 2}rem` }}
-                  className={cn("border-sato-hairline", slot > 0 && "border-t", slot % 2 === 1 && "border-dashed")} />
-              ))}
+              {slots.map((slot) => {
+                const slotProps = {
+                  style: { height: `${hourHeight / 2}rem` },
+                  className: cn("block w-full border-sato-hairline", slot > 0 && "border-t", slot % 2 === 1 && "border-dashed"),
+                };
+                return onDateClick ? (
+                  <button key={slot} {...slotProps} type="button" data-calendar-slot="" aria-label={formats.fullDateTime.format(slotTime(date, slot))}
+                    tabIndex={+activeDay === +date && focus.slot === slot ? 0 : -1}
+                    onKeyDown={(event) => onSlotKey(event, date, slot)} onClick={() => onSlotClick(date, slot)}
+                    className={cn(slotProps.className, "cursor-pointer outline-none hover:bg-sato-tint focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sato-focus")} />
+                ) : <div key={slot} {...slotProps} />;
+              })}
               {/* Leaves a strip beside events where the time below can still be clicked. */}
               <div className="pointer-events-none absolute inset-y-0 start-0 end-2">
                 {layoutTimes(spans, date, minMinutes).map((block) => renderBlock(block, date))}
