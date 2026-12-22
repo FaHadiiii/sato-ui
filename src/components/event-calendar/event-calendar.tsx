@@ -104,21 +104,26 @@ function useNow() {
   return now;
 }
 
-function useNarrow(element: React.RefObject<HTMLElement | null>) {
+function useWidth(element: React.RefObject<HTMLElement | null>) {
   const [narrow, setNarrow] = React.useState(false);
+  const [shown, setShown] = React.useState(false);
   React.useLayoutEffect(() => {
     const root = element.current;
     if (!root) return;
     const measure = () => {
       // A hidden calendar has no width. Keep its layout until it is shown.
-      if (root.clientWidth > 0) setNarrow(root.clientWidth < 40 * remInPixels());
+      if (root.clientWidth === 0) return;
+      setShown(true);
+      // The gap is wider than a scrollbar, whose coming and going would otherwise flip the layout forever.
+      setNarrow((current) => root.clientWidth < (current ? 41.5 : 40) * remInPixels());
     };
     measure();
+    if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(measure);
     observer.observe(root);
     return () => observer.disconnect();
   }, [element]);
-  return narrow;
+  return { narrow, shown };
 }
 
 function EventCalendarRoot<E extends CalendarEvent>(
@@ -134,8 +139,8 @@ function EventCalendarRoot<E extends CalendarEvent>(
     ...Object.fromEntries(Object.entries(customLabels ?? {}).filter(([, label]) => label != null)),
   } as Required<EventCalendarLabels>;
   const root = React.useRef<HTMLDivElement>(null);
-  React.useImperativeHandle(ref, () => root.current!);
-  const narrow = useNarrow(root);
+  React.useImperativeHandle(ref, () => root.current!, []);
+  const { narrow, shown } = useWidth(root);
   const now = useNow();
   const today = day(now);
   const [localDate, setLocalDate] = React.useState(() => day(defaultDate ?? today));
@@ -177,7 +182,7 @@ function EventCalendarRoot<E extends CalendarEvent>(
     : formats.mediumDate.formatRange(monthStart(date), day(changeMonth(monthStart(date), 1), -1));
 
   const context: CalendarContext<E> = {
-    spans, date, now, today, narrow, view, views: offeredViews, labels, formats, weekStartsOn,
+    spans, date, now, today, narrow, shown, view, views: offeredViews, labels, formats, weekStartsOn,
     visibleRows: Number.isNaN(maxEventsPerDay) ? 3 : Math.max(1, Math.trunc(maxEventsPerDay)),
     labelledBy: labelledBy ?? (ariaLabel ? undefined : titleId), ariaLabel,
     selectDate, showView, onEventClick, onDateClick, renderEvent,

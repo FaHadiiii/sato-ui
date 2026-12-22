@@ -7,6 +7,7 @@ import { fillsDays, layoutDays, layoutTimes, type CalendarEvent, type TimedBlock
 const hourHeight = 4;
 const minMinutes = 30;
 const allDayInset = 0.125;
+const gutterWidth = 3.5;
 const gutterClassName = "sticky start-0 w-14 shrink-0 bg-sato-base";
 const slots = Array.from({ length: 48 }, (_, index) => index);
 
@@ -20,8 +21,9 @@ interface TimeGridViewProps<E extends CalendarEvent> {
 }
 
 export function TimeGridView<E extends CalendarEvent>({ context, start, days }: TimeGridViewProps<E>) {
-  const { spans, date: selected, narrow, now, today, labels, formats, views, visibleRows, selectDate, showView, onEventClick, onDateClick, renderEvent, view } = context;
+  const { spans, date: selected, narrow, shown, now, today, labels, formats, views, visibleRows, selectDate, showView, onEventClick, onDateClick, renderEvent, view } = context;
   const scroller = React.useRef<HTMLDivElement>(null);
+  const placedStart = React.useRef<number | undefined>(undefined);
   const openingDay = React.useRef(false);
   const dates = Array.from({ length: days }, (_, index) => day(start, index));
   const allDaySpans = spans.filter(fillsDays);
@@ -39,15 +41,19 @@ export function TimeGridView<E extends CalendarEvent>({ context, start, days }: 
     if (openingDay.current && document.activeElement === document.body) scroller.current.focus({ preventScroll: true });
     openingDay.current = false;
     // Moving to another week or day keeps the reader's place.
-  }, [days]);
+  }, [days, shown]);
 
   React.useLayoutEffect(() => {
     const column = scroller.current?.querySelector<HTMLElement>("[data-calendar-column]");
+    const moved = placedStart.current !== +start;
+    placedStart.current = narrow ? +start : undefined;
     if (!narrow || !scroller.current || !column) return;
     const offset = dates.findIndex((date) => +date === +selected) * column.offsetWidth;
+    const middle = offset + column.offsetWidth / 2 - Math.abs(scroller.current.scrollLeft);
+    // Selecting a day already in view keeps the reader's place.
+    if (!moved && middle >= 0 && middle <= scroller.current.clientWidth - gutterWidth * remInPixels()) return;
     scroller.current.scrollLeft = getComputedStyle(scroller.current).direction === "rtl" ? -offset : offset;
-    // Selecting another day within the week keeps the reader's place.
-  }, [narrow, days, +start]);
+  }, [narrow, days, +start, +selected]);
 
   // Slots are known by day and index: when clocks change, two of them can share a time.
   const [focus, setFocus] = React.useState({ day: selected, slot: 18, selected: +selected });
@@ -133,7 +139,7 @@ export function TimeGridView<E extends CalendarEvent>({ context, start, days }: 
     <div ref={scroller} data-calendar-scroll="" role="group" aria-label={context.ariaLabel} aria-labelledby={context.labelledBy}
       tabIndex={onDateClick || onEventClick ? -1 : 0}
       // Keeps focused items clear of the fixed headings.
-      style={{ scrollPaddingTop: `${headingHeight}rem`, scrollPaddingInlineStart: "3.5rem" }}
+      style={{ scrollPaddingTop: `${headingHeight}rem`, scrollPaddingInlineStart: `${gutterWidth}rem` }}
       className={cn("relative min-w-0 overflow-auto outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sato-focus", narrow ? "h-[40rem]" : "flex-1")}>
       <div className={cn(narrow && days > 1 && "min-w-[44rem]")}>
         {(days > 1 || allDayRows > 0) && (

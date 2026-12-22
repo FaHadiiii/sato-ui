@@ -33,6 +33,8 @@ export interface CalendarContext<E extends CalendarEvent> {
   today: Date;
   /** Whether the calendar itself, not the window, is short on width. */
   narrow: boolean;
+  /** False until the calendar first has a size, such as in a hidden tab. */
+  shown: boolean;
   view: EventCalendarView;
   views: readonly EventCalendarView[];
   labels: Required<EventCalendarLabels>;

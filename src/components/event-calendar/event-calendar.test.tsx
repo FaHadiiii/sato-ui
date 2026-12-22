@@ -801,3 +801,70 @@ it("keeps hour labels and event times on one line", () => {
   expect(within(block("Standup")).getByText("9 AM")).toHaveClass("truncate");
   expect(within(container).getAllByText("9 AM")[0]).toHaveAttribute("dir", "auto");
 });
+
+it("returns the picker to the selected month after browsing", async () => {
+  const user = userEvent.setup();
+  render(<EventCalendar locale="en-US" defaultDate={new Date(2026, 11, 31)} defaultView="day" events={[]} />);
+  const month = () => screen.getByRole("combobox", { name: "Month" });
+  await user.click(picker().getByRole("button", { name: "Friday, January 1, 2027" }));
+  expect(month()).toHaveTextContent("Jan");
+  await user.click(screen.getByRole("button", { name: "Previous" }));
+  expect(month()).toHaveTextContent("Dec");
+  await user.click(screen.getByRole("button", { name: "Next month" }));
+  await user.click(screen.getByRole("button", { name: "Next month" }));
+  await user.click(picker().getByRole("button", { name: "Wednesday, February 10, 2027" }));
+  await user.click(screen.getByRole("button", { name: "Previous" }));
+  expect(month()).toHaveTextContent("Feb");
+});
+
+it("starts near the current time once a hidden calendar is shown", () => {
+  const resize = stubWidth(0);
+  const { container } = render(<EventCalendar {...week} events={[]} />);
+  const scroller = container.querySelector("[data-calendar-scroll]")!;
+  // Browsers ignore scrolling while an element is hidden.
+  scroller.scrollTop = 0;
+  resize(800);
+  expect(scroller.scrollTop).toBe(7 * 4 * 16);
+  scroller.scrollTop = 100;
+  resize(0);
+  resize(800);
+  expect(scroller.scrollTop).toBe(100);
+});
+
+it("attaches a forwarded ref once", async () => {
+  const ref = vi.fn();
+  render(<EventCalendar {...june} ref={ref} events={[]} />);
+  await userEvent.click(screen.getByRole("button", { name: "Next" }));
+  expect(ref).toHaveBeenCalledOnce();
+});
+
+it("renders without ResizeObserver", () => {
+  vi.stubGlobal("ResizeObserver", undefined);
+  render(<EventCalendar {...june} events={[]} />);
+  expect(screen.getByRole("grid")).toBeInTheDocument();
+});
+
+it("does not flicker between layouts when a scrollbar comes and goes", () => {
+  const resize = stubWidth(630);
+  render(<EventCalendar {...june} events={[standup]} />);
+  const chip = () => within(screen.getByRole("grid")).queryByText("Standup");
+  resize(650);
+  expect(chip()).not.toBeInTheDocument();
+  resize(670);
+  expect(chip()).toBeInTheDocument();
+  resize(650);
+  expect(chip()).toBeInTheDocument();
+});
+
+it("scrolls a narrow week to today", async () => {
+  fakeNow(at(12, 9));
+  stubWidth(360);
+  vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(94);
+  const { container } = render(<EventCalendar {...week} defaultDate={at(7)} events={[]} onDateClick={() => {}} />);
+  const scroller = container.querySelector("[data-calendar-scroll]")!;
+  expect(scroller.scrollLeft).toBe(0);
+  await userEvent.click(slot(at(8, 9)));
+  expect(scroller.scrollLeft).toBe(0);
+  await userEvent.click(screen.getByRole("button", { name: "Today" }));
+  expect(scroller.scrollLeft).toBe(5 * 94);
+});
