@@ -393,10 +393,9 @@ export function ProjectCommands({ onSave }: { onSave: () => void }) {
     />
   );
 }`,
-        `items: Entries with id, label, onSelect, and optional group, keywords, icon, shortcut, or disabled. The application handles the shortcut key itself.
+        `items: Entries with id, label, onSelect, and optional group, keywords, icon, or disabled.
 trigger / open / defaultOpen / onOpenChange: Opening element and dialog state.
 searchLabel / placeholder / emptyMessage: Search and empty feedback.
-limit: The most matches drawn at once. Searching still covers every item.
 size / className: Width preset or utility override.`),
     ],
   },
@@ -542,7 +541,7 @@ renderEvent: Replace an event's visible content in every view. Do not return int
 maxEventsPerDay: Event rows shown per day in the month and in the all-day row before the rest move into a popover. Defaults to 3.
 actions: Optional header content, such as a search field.
 daySidebar: Optional content below the date picker in day view, such as the selected event's details.
-shortcuts: Keys that work while focus is in the calendar. M, W, D, and L change the view. ⌘K or Ctrl K opens a menu that searches events and commands. Set to false to turn all of them off.
+shortcuts: Keys that work while focus is in the calendar. M, W, D, and L change the view. All but W also work with Command or Ctrl, which browsers use with W to close the tab. Set to false to turn them off.
 locale / weekStartsOn / labels: Localize dates, the first day of the week, and built-in text. Text for details, the form, and messages is in labels.editing.`),
       doc("Meter", "Meter", "Show a numeric measurement within a known range.", '<Meter label="Storage used" value={65} />',
         `label / value: Name and current measurement.

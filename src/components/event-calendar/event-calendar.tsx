@@ -1,5 +1,5 @@
 import * as React from "react";
-import { RiAddLine, RiArrowLeftSLine, RiArrowRightSLine, RiSearchLine } from "@remixicon/react";
+import { RiAddLine, RiArrowLeftSLine, RiArrowRightSLine } from "@remixicon/react";
 import { cn } from "../../lib/cn";
 import { layerPanelClassName, layerShellClassName } from "../../lib/layer";
 import { changeMonth, day, monthStart } from "../../lib/date";
@@ -8,13 +8,12 @@ import { Button } from "../button";
 import type { DatePickerProps } from "../date-picker";
 import { Kbd, KbdGroup } from "../kbd";
 import { Select } from "../select";
-import { CommandMenu, defaultCommandLabels, viewKeys, type EventCalendarCommandLabels } from "./command-menu";
 import { DaySidebar } from "./day-sidebar";
 import { eventRef, newDraft, newEventId, proposedStart, type EventDraft } from "./editing";
 import { defaultEditingLabels, EventEditor, type EventCalendarEditingLabels, type OpenEditor } from "./event-editor";
 import type { createToastManager } from "../toast";
 import { calendarFormats, remInPixels, type CalendarContext } from "./event-item";
-import { eventSpans, type CalendarEvent, type EventSpan } from "./layout";
+import { eventSpans, type CalendarEvent } from "./layout";
 import { ListView } from "./list-view";
 import { MonthView } from "./month-view";
 import { TimeGridView } from "./time-grid-view";
@@ -49,8 +48,6 @@ export interface EventCalendarLabels {
   datePicker?: DatePickerProps["labels"];
   /** Text for viewing, adding, editing, and deleting events. */
   editing?: EventCalendarEditingLabels;
-  /** Text for the search and command menu. */
-  commandMenu?: EventCalendarCommandLabels;
 }
 
 export interface EventCalendarProps<E extends CalendarEvent = CalendarEvent>
@@ -83,7 +80,7 @@ export interface EventCalendarProps<E extends CalendarEvent = CalendarEvent>
   maxEventsPerDay?: number;
   locale?: string;
   weekStartsOn?: 0 | 1 | 2 | 3 | 4 | 5 | 6;
-  /** Turns on single-key shortcuts while focus is in the calendar: M, W, D, and L for views. Also adds a search and command menu, opened with ⌘K or Ctrl K. Defaults to true. */
+  /** Turns on single-key shortcuts while focus is in the calendar: M, W, D, and L for views. All but W also work with Command or Ctrl. Defaults to true. */
   shortcuts?: boolean;
   actions?: React.ReactNode;
   /** Shown below the date picker in day view. */
@@ -107,7 +104,6 @@ const defaultLabels: Required<EventCalendarLabels> = {
   dayOf: (number, total) => `Day ${number} of ${total}`,
   datePicker: {},
   editing: {},
-  commandMenu: {},
 };
 
 /** Fills in labels an app leaves out or passes as undefined. */
@@ -116,6 +112,9 @@ function withDefaults<T extends object>(defaults: Required<T>, custom: T | undef
 }
 
 const allViews: readonly EventCalendarView[] = ["month", "week", "day", "list"];
+const viewKeys: Record<EventCalendarView, string> = { month: "M", week: "W", day: "D", list: "L" };
+/** Browsers close the tab with Command or Ctrl and W, and pages cannot prevent it. */
+const worksWithCommand = (view: EventCalendarView) => view !== "week";
 // The usual hover tint is too close to the card's shell.
 const quietClassName = "bg-transparent shadow-none hover:bg-sato-accent-tint";
 
@@ -220,12 +219,11 @@ function EventCalendarRoot<E extends CalendarEvent>(
     : undefined;
 
   const [open, setOpen] = React.useState<OpenEditor<E>>();
-  const keyOf = ({ start, end }: EventCalendarRange) => `${+start}-${+end}`;
-  const rangeKey = keyOf(range);
+  const rangeKey = `${+range.start}-${+range.end}`;
 
-  function openEvent(event: E, trigger: HTMLElement, shownRange = rangeKey) {
+  function openEvent(event: E, trigger: HTMLElement) {
     onEventClick?.(event);
-    if (eventDetails) show({ kind: "details", ref: eventRef(events, event), trigger, rangeKey: shownRange });
+    if (eventDetails) show({ kind: "details", ref: eventRef(events, event), trigger, rangeKey });
   }
 
   // A pending save or delete keeps the editor.
@@ -252,45 +250,21 @@ function EventCalendarRoot<E extends CalendarEvent>(
     if (onEventSave && !closesCard.current) openForm(newDraft(next, clicked.allDay), trigger);
   }
 
-  const addButton = React.useRef<HTMLButtonElement>(null);
   const viewSelect = React.useRef<HTMLButtonElement>(null);
   const [shortcutCount, countShortcut] = React.useState(0);
-
-  const commandKey = useCommandKey();
-  // Unset until first opened, so a calendar whose menu is never used does not list its events.
-  const [menuOpen, setMenuOpen] = React.useState<boolean>();
-  const menuButton = React.useRef<HTMLButtonElement>(null);
-  const menuOpenedFrom = React.useRef<HTMLElement | null>(null);
-
-  function openMenu() {
-    menuOpenedFrom.current = document.activeElement as HTMLElement | null;
-    setMenuOpen(true);
-  }
-
-  function findFromMenu({ event, first }: EventSpan<E>) {
-    selectDate(first);
-    if (context.openEvent) openEvent(event, menuButton.current!, keyOf(visibleRange(view, first, weekStartsOn)));
-    return eventDetails;
-  }
 
   function onShortcut(event: React.KeyboardEvent<HTMLDivElement>) {
     onKeyDown?.(event);
     const target = event.target as HTMLElement;
-    if (shortcuts && !event.defaultPrevented && (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey
-      && event.key.toLowerCase() === "k" && (menuOpen || root.current?.contains(target))) {
-      event.preventDefault();
-      // The page may have its own menu on the same keys.
-      event.stopPropagation();
-      if (!menuOpen && !event.repeat) openMenu();
-      return;
-    }
-    if (!shortcuts || event.defaultPrevented || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (!shortcuts || event.defaultPrevented || event.repeat || event.altKey) return;
+    const command = event.metaKey || event.ctrlKey;
+    if (command && event.shiftKey) return;
     // React also reports keys pressed in this calendar's popups, which are elsewhere in the page.
     if (!root.current?.contains(target)) return;
     if (target !== viewSelect.current && target.closest("input, textarea, select, [contenteditable], [role=combobox]")) return;
     const key = event.key.toUpperCase();
     const nextView = offeredViews.find((option) => viewKeys[option] === key);
-    if (!nextView) return;
+    if (!nextView || (command && !worksWithCommand(nextView))) return;
     event.preventDefault();
     showView(nextView);
     countShortcut((count) => count + 1);
@@ -301,10 +275,14 @@ function EventCalendarRoot<E extends CalendarEvent>(
     if (shortcutCount && document.activeElement === document.body) root.current?.focus({ preventScroll: true });
   }, [shortcutCount]);
 
-  const hint = (key: string) => shortcuts && !narrow && <Kbd aria-hidden="true">{key}</Kbd>;
+  const commandKey = useCommandKey();
+  const hint = (option: EventCalendarView) => shortcuts && !narrow && (
+    <KbdGroup aria-hidden="true" data-view-keys="">
+      {worksWithCommand(option) && <Kbd>{commandKey}</Kbd>}<Kbd>{viewKeys[option]}</Kbd>
+    </KbdGroup>
+  );
 
   const editingLabels = withDefaults(defaultEditingLabels, labels.editing);
-  const commandLabels = withDefaults(defaultCommandLabels, labels.commandMenu);
 
   const context: CalendarContext<E> = {
     spans, date, now, today, narrow, shown, view, views: offeredViews, labels, formats, weekStartsOn,
@@ -336,28 +314,20 @@ function EventCalendarRoot<E extends CalendarEvent>(
         </div>
         <div className={cn("flex flex-wrap items-center gap-2", narrow && "justify-between")}>
           {actions}
-          {shortcuts && (
-            <Button ref={menuButton} variant="secondary" size="sm" className={quietClassName} aria-label={commandLabels.title}
-              aria-haspopup="dialog" aria-keyshortcuts="Meta+K Control+K" onClick={openMenu}>
-              <RiSearchLine aria-hidden="true" />
-              {!narrow && <KbdGroup aria-hidden="true"><Kbd>{commandKey}</Kbd><Kbd>K</Kbd></KbdGroup>}
-            </Button>
-          )}
           {offeredViews.length > 1 && (
             <FieldContext.Provider value={null}>
               {/* The keys belong in the menu, not on its button. */}
               <Select ref={viewSelect} aria-label={labels.view} value={view}
-                className={cn("h-7 w-auto text-xs [&_kbd]:hidden [&_span]:w-auto", quietClassName)}
+                className={cn("h-7 w-auto text-xs [&_[data-view-keys]]:hidden [&_span]:w-auto", quietClassName)}
                 options={offeredViews.map((option) => ({
                   value: option,
-                  label: <span className="flex w-24 items-center justify-between gap-2">{labels[option]}{hint(viewKeys[option])}</span>,
+                  label: <span className="flex w-32 items-center justify-between gap-2">{labels[option]}{hint(option)}</span>,
                 }))}
                 onValueChange={(next) => { if (next) showView(next as EventCalendarView); }} />
             </FieldContext.Provider>
           )}
           {onEventSave && (
-            <Button ref={addButton} size="sm"
-              onClick={(event) => openForm(newDraft(proposedStart(date, new Date()), false), event.currentTarget)}>
+            <Button size="sm" onClick={(event) => openForm(newDraft(proposedStart(date, new Date()), false), event.currentTarget)}>
               <RiAddLine aria-hidden="true" />{editingLabels.add}
             </Button>
           )}
@@ -373,10 +343,6 @@ function EventCalendarRoot<E extends CalendarEvent>(
         )}
         {view === "list" && <ListView context={context} locale={locale} />}
       </div>
-      {shortcuts && menuOpen !== undefined && (
-        <CommandMenu context={context} labels={commandLabels} addLabel={editingLabels.add} open={menuOpen} onOpenChange={setMenuOpen}
-          openedFrom={menuOpenedFrom} root={root} onAdd={onEventSave && (() => addButton.current?.click())} onEvent={findFromMenu} />
-      )}
       {(eventDetails || onEventSave || onEventDelete) && (
         <EventEditor context={context} labels={editingLabels} locale={locale} events={events}
           open={open} setOpen={setOpen} rangeKey={rangeKey} root={root} onEventSave={onEventSave} onEventDelete={onEventDelete} toastManager={toastManager} />

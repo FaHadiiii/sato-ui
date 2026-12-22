@@ -403,6 +403,29 @@ it("leaves keys to text fields, other menus, and calendars without shortcuts", a
   expect(onViewChange).not.toHaveBeenCalled();
 });
 
+it.each(["Meta", "Control"])("changes the view with %s and a letter", async (modifier) => {
+  const user = userEvent.setup();
+  const onViewChange = vi.fn();
+  render(<EventCalendar {...june} events={[]} onViewChange={onViewChange} />);
+  await user.keyboard(`{${modifier}>}l{/${modifier}}`);
+  expect(onViewChange).not.toHaveBeenCalled();
+  screen.getByRole("button", { name: "Next" }).focus();
+  await user.keyboard(`{${modifier}>}ldm{/${modifier}}`);
+  expect(onViewChange.mock.calls).toEqual([["list"], ["day"], ["month"]]);
+  // Browsers close the tab with this one, and with Shift or Alt the others mean something else.
+  await user.keyboard(`{${modifier}>}w{Shift>}l{/Shift}{Alt>}l{/Alt}{/${modifier}}`);
+  expect(onViewChange).toHaveBeenCalledTimes(3);
+});
+
+it("shows the view keys in the menu but not on its button", async () => {
+  render(<EventCalendar {...june} events={[]} />);
+  const button = screen.getByRole("combobox", { name: "Calendar view" });
+  await userEvent.click(button);
+  expect((await screen.findAllByRole("option")).map((option) => option.textContent)).toEqual(["MonthCtrlM", "WeekW", "DayCtrlD", "ListCtrlL"]);
+  expect(screen.getByRole("option", { name: "Month" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /search/i })).not.toBeInTheDocument();
+});
+
 it("has no keys for today or adding an event", async () => {
   render(<EventCalendar {...june} events={[]} onEventSave={() => {}} />);
   const add = screen.getByRole("button", { name: "Add event" });
