@@ -161,9 +161,15 @@ export function EventEditor<E extends CalendarEvent>({
   React.useLayoutEffect(() => {
     current.current = open;
     if (open) lastTrigger.current = open.trigger;
-    if (open?.kind === "details" && !open.pending && !open.error && (!found || open.rangeKey !== rangeKey)) setOpen(undefined);
-    else if (open?.ref && found && found !== open.ref.event) setOpen({ ...open, ref: eventRef(events, found) });
+    if (open?.kind === "details" && !open.pending && !open.error && (!found || open.rangeKey !== rangeKey)) replace(undefined);
+    else if (open?.ref && found && found !== open.ref.event) replace({ ...open, ref: eventRef(events, found) });
   });
+
+  // A save that finishes at the same time may already have closed it.
+  const replace = (next: OpenEditor<E> | undefined) => setOpen((latest) => (latest === open ? next : latest));
+
+  const openedAt = React.useRef(0);
+  React.useLayoutEffect(() => { openedAt.current = Date.now(); }, [open?.kind]);
 
   React.useLayoutEffect(() => {
     // The pressed button was disabled while the app worked, which drops focus.
@@ -218,15 +224,26 @@ export function EventEditor<E extends CalendarEvent>({
     return returnedTo.current;
   }
 
+  React.useEffect(() => {
+    // Someone who presses elsewhere has moved on.
+    const forget = () => { returnedTo.current = null; };
+    window.addEventListener("pointerdown", forget, true);
+    return () => window.removeEventListener("pointerdown", forget, true);
+  }, []);
+
   React.useLayoutEffect(() => {
     // An app may remove the event after focus has returned to it.
     if (!returnedTo.current || returnedTo.current.isConnected) return;
     returnedTo.current = null;
-    if (document.activeElement === document.body) focusTarget()?.focus();
+    if (document.activeElement === document.body) focusTarget()?.focus({ preventScroll: true });
   });
 
   // Another event may have been opened by the press that closes this one.
-  const close = () => setOpen((latest) => (latest === open && !latest?.pending ? undefined : latest));
+  const close = (reason?: string) => {
+    // The second press of a double click lands on the backdrop of the dialog the first one opened.
+    if (reason === "outside-press" && Date.now() - openedAt.current < 500) return;
+    setOpen((latest) => (latest === open && !latest?.pending ? undefined : latest));
+  };
   const event = details && ((open?.kind === "details" && found) || details.ref.event);
 
   function submit(draft: EventDraft) {
@@ -262,6 +279,8 @@ export function EventEditor<E extends CalendarEvent>({
         onClick: () => {
           if (used) return;
           used = true;
+          // The button that holds focus is about to go away.
+          if (mounted.current) focusTarget()?.focus({ preventScroll: true });
           toasts.close(id);
           void restore(removed);
         },
@@ -287,7 +306,7 @@ export function EventEditor<E extends CalendarEvent>({
   );
   const cardProps = {
     open: open?.kind === "details",
-    onOpenChange: (next: boolean) => { if (!next) close(); },
+    onOpenChange: (next: boolean, { reason }: { reason: string }) => { if (!next) close(context.narrow ? reason : undefined); },
     finalFocus,
   };
 

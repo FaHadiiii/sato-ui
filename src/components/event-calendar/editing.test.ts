@@ -60,6 +60,18 @@ describe("drafts", () => {
     expect(setAllDay(holiday, false)).toMatchObject({ startTime: "09:00", endDate: "2026-06-10", endTime: "10:00" });
   });
 
+  it("does not add a day when an event ends at midnight", () => {
+    const late = draftOf(event({ start: at(10, 22), end: at(11) }));
+    expect(setAllDay(late, true)).toMatchObject({ startDate: "2026-06-10", endDate: "2026-06-10" });
+    expect(setAllDay(setAllDay(late, true), false)).toEqual(late);
+  });
+
+  it("accepts times nobody changed", () => {
+    const short = draftOf(event({ start: at(10, 10, 0, 5), end: at(10, 10, 0, 45) }));
+    expect(draftErrors({ ...short, title: "Call" }, short)).toEqual({});
+    expect(draftErrors({ ...short, endTime: "09:00" }, short)).toEqual({ end: "endBeforeStart" });
+  });
+
   it("reports errors", () => {
     expect(draftErrors(draft)).toEqual({});
     expect(draftErrors({ ...draft, title: "  " })).toEqual({ title: "titleRequired" });
@@ -99,6 +111,12 @@ describe("applying a draft", () => {
   it("applies only changed fields to newer data", () => {
     const newer = event({ title: "Renamed", start: at(12, 9) });
     expect(applyDraft(newer, draft, { ...draft, tone: "teal" })).toEqual({ ...newer, tone: "teal" });
+  });
+
+  it("never mixes changed times with newer ones", () => {
+    const newer = event({ start: at(10, 17), end: at(10, 18), title: "Renamed" });
+    expect(applyDraft(newer, draft, { ...draft, endTime: "11:00" })).toEqual({ ...newer, start: at(10, 9, 5), end: at(10, 11) });
+    expect(applyDraft({ ...newer, allDay: true }, draft, { ...draft, endTime: "11:00" }).allDay).toBe(false);
   });
 
   it("creates an event", () => {

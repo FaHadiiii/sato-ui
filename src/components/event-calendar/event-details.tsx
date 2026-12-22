@@ -20,15 +20,15 @@ export function EventTitle({ event }: { event: CalendarEvent }) {
 const formatDays = (first: Date, last: Date, locale?: string) =>
   new Intl.NumberFormat(locale, { style: "unit", unit: "day" }).format(Math.round((+day(last, 1) - +first) / 86_400_000));
 
-function describe(event: CalendarEvent, { fullDate, fullDateTime, time }: CalendarFormats, allDay: string, locale?: string) {
+function describe(event: CalendarEvent, { fullDate, rangeDate, rangeDateTime, time }: CalendarFormats, allDay: string, locale?: string) {
   const { first, last, end } = eventSpans([event])[0];
   if (event.allDay) {
-    const days = +first === +last ? "" : ` · ${formatDays(first, last, locale)}`;
-    return [fullDate.formatRange(first, last), allDay + days];
+    return +first === +last ? [fullDate.format(first), allDay]
+      : [rangeDate.formatRange(first, last), `${allDay} · ${formatDays(first, last, locale)}`];
   }
   if (!end) return [fullDate.format(first), time.format(event.start)];
   const duration = formatDuration(event.start, end, locale);
-  if (+first !== +last) return [fullDateTime.formatRange(event.start, end), duration];
+  if (+first !== +last) return [rangeDateTime.formatRange(event.start, end), duration];
   // formatRange adds both dates when the end is midnight, on the next calendar day.
   const times = sameDay(end, first) ? time.formatRange(event.start, end) : `${time.format(event.start)} – ${time.format(end)}`;
   return [fullDate.format(first), `${times} · ${duration}`];

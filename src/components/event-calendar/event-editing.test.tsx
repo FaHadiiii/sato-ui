@@ -28,8 +28,8 @@ describe("details", () => {
   });
 
   it.each([
-    [{ start: at(10), end: at(12), allDay: true }, /June 10\s–\sThursday, June 11, 2026.*All day · 2 days$/],
-    [{ start: at(10, 22), end: at(12, 1) }, /June 10, 2026.*10:00\sPM.*June 12, 2026.*1:00\sAM.*1 day 3 hr$/],
+    [{ start: at(10), end: at(12), allDay: true }, /Wed, Jun 10\s–\sThu, Jun 11, 2026.*All day · 2 days$/],
+    [{ start: at(10, 22), end: at(12, 1) }, /Wed, Jun 10, 2026.*10:00\sPM.*Fri, Jun 12, 2026.*1:00\sAM.*1 day 3 hr$/],
     [{ start: at(10, 9), end: undefined }, /June 10, 2026.*9:00\sAM$/],
     [{ start: at(10, 22), end: at(11) }, /June 10, 2026.*10:00\sPM – 12:00\sAM · 2 hr/],
   ])("describes when an event happens %#", async (times, text) => {
@@ -226,6 +226,22 @@ describe("form", () => {
     expect(await card("Add event")).toBeInTheDocument();
   });
 
+  it("only closes the more popover when a day is pressed", async () => {
+    const events = [1, 2, 3, 4, 5].map((index) => ({ ...standup, id: String(index), title: `Call ${index}` }));
+    render(<EventCalendar {...base} events={events} onEventSave={() => {}} />);
+    await userEvent.click(screen.getByRole("button", { name: /^\+2 more/ }));
+    await screen.findByRole("dialog");
+    await userEvent.click(screen.getByRole("button", { name: /June 18/ }));
+    await closed();
+  });
+
+  it("stays open when a double click lands outside", async () => {
+    render(<EventCalendar {...base} onEventSave={() => {}} />);
+    await userEvent.click(screen.getByRole("button", { name: /June 18/ }));
+    await userEvent.click(document.body);
+    expect(await card("Add event")).toBeInTheDocument();
+  });
+
   it("shows field errors", async () => {
     const save = vi.fn();
     render(<EventCalendar {...base} onEventSave={save} />);
@@ -328,8 +344,11 @@ describe("form", () => {
   it("closes only untouched forms on an outside press", async () => {
     render(<EventCalendar {...base} onEventSave={() => {}} />);
     await add();
+    const later = Date.now() + 1000;
+    vi.spyOn(Date, "now").mockImplementation(() => later);
     await userEvent.click(document.body);
     await closed();
+    vi.restoreAllMocks();
     await add();
     set("Title", "Trip");
     await userEvent.click(document.body);
@@ -420,6 +439,28 @@ describe("duplicate, delete, and toasts", () => {
     expect(await toast("Event restored")).toBeInTheDocument();
     await press("Previous");
     expect(item()).toBeInTheDocument();
+  });
+
+  it("returns focus after Undo", async () => {
+    render(<App />);
+    await userEvent.click(item());
+    await press("Delete");
+    (await screen.findByRole("button", { name: "Undo" })).focus();
+    await userEvent.keyboard("{Enter}");
+    await toast("Event restored");
+    await waitFor(() => expect(document.activeElement).toHaveAttribute("data-calendar-day"));
+  });
+
+  it("does not take focus back after someone moves on", async () => {
+    const props = { ...base, eventDetails: true };
+    const { rerender } = render(<><EventCalendar {...props} /><p>Text</p></>);
+    await userEvent.click(item());
+    await card();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(item()).toHaveFocus());
+    await userEvent.click(screen.getByText("Text"));
+    rerender(<><EventCalendar {...props} events={[]} /><p>Text</p></>);
+    expect(document.body).toHaveFocus();
   });
 
   it("offers no Undo without saving", async () => {

@@ -14,6 +14,8 @@ export function calendarFormats(locale?: string) {
     longDate: format({ dateStyle: "long" }),
     fullDate: format({ dateStyle: "full" }),
     fullDateTime: format({ dateStyle: "full", timeStyle: "short" }),
+    rangeDate: format({ weekday: "short", month: "short", day: "numeric", year: "numeric" }),
+    rangeDateTime: format({ weekday: "short", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "numeric" }),
     time: format({ timeStyle: "short" }),
     hour: format({ hour: "numeric" }),
     day: format({ day: "numeric" }),

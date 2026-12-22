@@ -212,12 +212,13 @@ function EventCalendarRoot<E extends CalendarEvent>(
   const show = (next: OpenEditor<E>) => setOpen((current) => (current?.pending ? current : next));
   const openForm = (initial: EventDraft, trigger: HTMLElement) => show({ kind: "form", id: newEventId(), initial, trigger });
 
-  // A press that closes the card should not also add an event.
+  // A press that closes the card or a "+N more" list should not also add an event.
   const cardOpen = React.useRef(false);
   const closesCard = React.useRef(false);
   React.useEffect(() => { cardOpen.current = open?.kind === "details"; });
   React.useEffect(() => {
-    const onPress = (event: Event) => { closesCard.current = event.type === "pointerdown" && cardOpen.current; };
+    const onPress = (event: Event) => { closesCard.current = event.type === "pointerdown"
+      && (cardOpen.current || !!root.current?.querySelector("[aria-expanded=true]")); };
     window.addEventListener("pointerdown", onPress, true);
     window.addEventListener("keydown", onPress, true);
     return () => {

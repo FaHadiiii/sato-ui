@@ -20,7 +20,7 @@ interface EventFormProps {
   pending?: boolean;
   error?: string;
   onSubmit: (draft: EventDraft) => void;
-  onClose: () => void;
+  onClose: (reason: string) => void;
   finalFocus: DialogProps["finalFocus"];
 }
 
@@ -56,7 +56,7 @@ export function EventForm({ title, labels, allDay, initial, open, pending = fals
     // React events also reach a form around the calendar.
     event.stopPropagation();
     if (!open || pending) return;
-    const next = draftErrors(draft);
+    const next = draftErrors(draft, initial);
     // A half-typed end reads as empty, which would otherwise mean no end.
     const halfTyped = [...event.currentTarget.querySelectorAll<HTMLInputElement>("[data-calendar-end]")].some((input) => input.validity.badInput);
     if (halfTyped) next.end ??= "endIncomplete";
@@ -73,7 +73,7 @@ export function EventForm({ title, labels, allDay, initial, open, pending = fals
   return (
     <Dialog title={title} closeLabel={labels.close} size="sm" initialFocus={titleInput} finalFocus={finalFocus} open={open}
       onOpenChange={(next, { reason }) => {
-        if (!next && !pending && !(touched && reason === "outside-press")) onClose();
+        if (!next && !pending && !(touched && reason === "outside-press")) onClose(reason);
       }}>
       <form ref={form} noValidate className="flex flex-col gap-4" onSubmit={submit}>
         <Field label={labels.title} error={errors.title && labels[errors.title]}>

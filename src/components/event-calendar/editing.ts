@@ -62,7 +62,9 @@ export function draftOf({ title, allDay = false, tone = "neutral", start, end }:
 }
 
 export function newDraft(date: Date, allDay: boolean): EventDraft {
-  const end = allDay ? day(date, 1) : new Date(+date + 3_600_000);
+  const end = allDay ? day(date, 1) : new Date(date);
+  // By the clock, so the hour that repeats when daylight saving ends is not proposed as its own end.
+  if (!allDay) end.setHours(end.getHours() + 1);
   return draftOf({ id: "", title: "", start: date, end, allDay });
 }
 
@@ -86,14 +88,24 @@ export function moveStart(draft: EventDraft, change: Partial<Pick<EventDraft, "s
 }
 
 export function setAllDay(draft: EventDraft, allDay: boolean): EventDraft {
-  if (allDay || draft.startTime) return { ...draft, allDay };
+  if (allDay === draft.allDay) return draft;
+  if (draft.startTime) {
+    // An event that ends at midnight does not cover the next day.
+    const end = draft.endTime === "00:00" && (!allDay || draft.endDate > draft.startDate) ? parse(draft.endDate) : undefined;
+    return { ...draft, allDay, endDate: end ? dateValue(day(end, allDay ? -1 : 1)) : draft.endDate };
+  }
   return { ...draft, allDay, startTime: "09:00", endDate: draft.endDate || draft.startDate, endTime: "10:00" };
 }
 
-export function draftErrors(draft: EventDraft): DraftErrors {
+const timeFields = ["allDay", "startDate", "startTime", "endDate", "endTime"] as const;
+const sameTimes = (a: EventDraft, b: EventDraft) => timeFields.every((field) => a[field] === b[field]);
+
+/** Times equal to `initial` are not questioned, because inputs cannot show their seconds or repeated hours. */
+export function draftErrors(draft: EventDraft, initial?: EventDraft): DraftErrors {
   const errors: DraftErrors = {};
   const { start, end } = draftDates(draft);
   if (!draft.title.trim()) errors.title = "titleRequired";
+  if (initial && sameTimes(draft, initial)) return errors;
   if (!start) errors.start = "invalidDate";
   if (!draft.allDay && !draft.endDate !== !draft.endTime) errors.end = "endIncomplete";
   else if (start && end && +end <= +start) errors.end = "endBeforeStart";
@@ -105,16 +117,24 @@ function draftDates({ allDay, startDate, startTime, endDate, endTime }: EventDra
   return { start: parse(startDate, allDay ? undefined : startTime), end: end && allDay ? day(end, 1) : end };
 }
 
-/** Applies only what changed, so an event keeps its other values, even newer ones. Expects a draft without errors. */
+/**
+ * Applies only what changed, so an event keeps its other values, even newer ones.
+ * Times are applied together, so a changed end is never paired with a newer start. Expects a draft without errors.
+ */
 export function applyDraft<T extends CalendarEvent>(event: T, initial: EventDraft, draft: EventDraft): T {
-  const { start, end } = draftDates(draft);
-  const allDayChanged = draft.allDay !== initial.allDay;
-  const changed = (date: "startDate" | "endDate", time: "startTime" | "endTime") => allDayChanged
-    || draft[date] !== initial[date] || (!draft.allDay && draft[time] !== initial[time]);
-  return {
+  const result = {
     ...event,
     ...(draft.title !== initial.title && { title: draft.title.trim() }),
     ...(draft.tone !== initial.tone && { tone: draft.tone }),
+  };
+  if (sameTimes(draft, initial)) return result;
+  const { start, end } = draftDates(draft);
+  const current = draftOf(event);
+  const allDayChanged = draft.allDay !== current.allDay;
+  const changed = (date: "startDate" | "endDate", time: "startTime" | "endTime") => allDayChanged
+    || draft[date] !== current[date] || (!draft.allDay && draft[time] !== current[time]);
+  return {
+    ...result,
     ...(allDayChanged && { allDay: draft.allDay }),
     ...(changed("startDate", "startTime") && start && { start }),
     ...(changed("endDate", "endTime") && { end }),
