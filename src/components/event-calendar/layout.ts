@@ -1,4 +1,4 @@
-import { day } from "../../lib/date";
+import { day, sameDay } from "../../lib/date";
 
 export type CalendarEventTone = "neutral" | "info" | "success" | "warning" | "danger" | "teal" | "purple";
 
@@ -57,23 +57,67 @@ export function spansOnDay<E extends CalendarEvent>(spans: readonly EventSpan<E>
   return spans.filter(({ first, last }) => +first <= +date && +last >= +date);
 }
 
-export function layoutWeek<E extends CalendarEvent>(spans: readonly EventSpan<E>[], weekStart: Date): WeekSegment<E>[] {
-  const weekEnd = day(weekStart, 6);
+export function layoutDays<E extends CalendarEvent>(spans: readonly EventSpan<E>[], start: Date, count = 7): WeekSegment<E>[] {
+  const end = day(start, count - 1);
   // Rounding absorbs the hour gained or lost when daylight saving changes.
-  const columnOf = (date: Date) => Math.round((+date - +weekStart) / 86_400_000);
+  const columnOf = (date: Date) => Math.round((+date - +start) / 86_400_000);
   // Spans arrive ordered by start, so a row is free once its last segment has ended.
   const rowEnds: number[] = [];
 
   return spans
-    .filter(({ first, last }) => +first <= +weekEnd && +last >= +weekStart)
+    .filter(({ first, last }) => +first <= +end && +last >= +start)
     .map((item) => {
-      const continuesBefore = +item.first < +weekStart;
-      const continuesAfter = +item.last > +weekEnd;
+      const continuesBefore = +item.first < +start;
+      const continuesAfter = +item.last > +end;
       const column = continuesBefore ? 0 : columnOf(item.first);
-      const lastColumn = continuesAfter ? 6 : columnOf(item.last);
-      const free = rowEnds.findIndex((end) => end < column);
+      const lastColumn = continuesAfter ? count - 1 : columnOf(item.last);
+      const free = rowEnds.findIndex((rowEnd) => rowEnd < column);
       const row = free === -1 ? rowEnds.length : free;
       rowEnds[row] = lastColumn;
       return { item, column, columns: lastColumn - column + 1, row, continuesBefore, continuesAfter };
     });
+}
+
+export const minutesInDay = 1440;
+
+/** Whether an event belongs in the all-day row rather than at a time of day. */
+export function fillsDays<E extends CalendarEvent>({ event, end }: EventSpan<E>) {
+  return !!event.allDay || (end != null && +end - +event.start >= minutesInDay * 60_000);
+}
+
+export interface TimedBlock<E extends CalendarEvent> {
+  item: EventSpan<E>;
+  /** Drawn position in clock minutes from midnight. */
+  start: number;
+  end: number;
+  column: number;
+  /** Shared by every block in the same overlapping group. */
+  columns: number;
+}
+
+export function layoutTimes<E extends CalendarEvent>(spans: readonly EventSpan<E>[], date: Date, minMinutes: number): TimedBlock<E>[] {
+  const minutes = (time: Date) => time.getHours() * 60 + time.getMinutes();
+  const blocks = spansOnDay(spans, date)
+    .filter((item) => !fillsDays(item))
+    .map((item) => {
+      const start = +item.first < +date ? 0 : Math.min(minutes(item.event.start), minutesInDay - minMinutes);
+      const end = !item.end ? start : sameDay(item.end, date) ? minutes(item.end) : minutesInDay;
+      return { item, start, end: Math.max(end, start + minMinutes), column: 0, columns: 1 };
+    })
+    .sort((a, b) => a.start - b.start || b.end - a.end);
+
+  let group: TimedBlock<E>[] = [];
+  let columnEnds: number[] = [];
+  for (const block of blocks) {
+    if (columnEnds.every((end) => end <= block.start)) {
+      group = [];
+      columnEnds = [];
+    }
+    const free = columnEnds.findIndex((end) => end <= block.start);
+    block.column = free === -1 ? columnEnds.length : free;
+    columnEnds[block.column] = block.end;
+    group.push(block);
+    for (const member of group) member.columns = columnEnds.length;
+  }
+  return blocks;
 }

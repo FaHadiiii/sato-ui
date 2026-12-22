@@ -6,7 +6,7 @@ import { Button } from "../button";
 import { ButtonGroup } from "../button-group";
 import { Empty } from "../empty";
 import { Popover, PopoverClose } from "../popover";
-import { eventSpans, layoutWeek, spansOnDay, type CalendarEvent, type CalendarEventTone, type EventSpan, type WeekSegment } from "./layout";
+import { eventSpans, layoutDays, spansOnDay, type CalendarEvent, type CalendarEventTone, type EventSpan, type WeekSegment } from "./layout";
 
 export type EventCalendarView = "month" | "list";
 
@@ -337,7 +337,7 @@ function EventCalendarRoot<E extends CalendarEvent>(
           <tbody>
             {Array.from({ length: weeksShown }, (_, week) => {
               const weekStart = day(gridStart, week * 7);
-              const segments = layoutWeek(spans, weekStart);
+              const segments = layoutDays(spans, weekStart);
               return <tr key={week}>{weekdays.map((column) => renderDay(day(weekStart, column), column, segments))}</tr>;
             })}
           </tbody>
