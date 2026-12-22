@@ -183,6 +183,7 @@ min / max / isDateDisabled / disabled: Date bounds and availability. The month c
 minSelected / maxSelected: Number of dates allowed in multiple mode.
 minNights / maxNights / excludeDisabled: Range length in nights and whether a range may cross an unavailable date.
 footer: Guidance, selection counts, or custom preset actions.
+dayMarker: Mark a day with small decorative content, such as a dot, and a label read after the date. Return undefined for unmarked days.
 locale / weekStartsOn / labels: Localize calendar dates, weekday order, and navigation controls.`),
       doc("Slider", "Slider", "Select a value on a segmented track. An array renders multiple thumbs.", '<Slider label="Gain" min={0} max={100} defaultValue={45} showValue />',
         `min / max / step: Range and increment.

@@ -25,6 +25,8 @@ interface CalendarProps extends Omit<React.HTMLAttributes<HTMLDivElement>, "onCh
   onMonthChange?: (month: Date) => void;
   numberOfMonths?: number;
   footer?: React.ReactNode;
+  /** Adds a small mark below a day, such as a dot. The label is read after the date. Must not contain interactive elements. */
+  dayMarker?: (date: Date) => { content: React.ReactNode; label?: string } | undefined;
   min?: Date;
   max?: Date;
   isDateDisabled?: (date: Date) => boolean;
@@ -84,7 +86,7 @@ function calendarDayNumber(date: Date) {
 export const DatePicker = React.forwardRef<HTMLDivElement, DatePickerProps>(function DatePicker(props, ref) {
   const {
     className, tone, defaultMonth, min, max, disabled, isDateDisabled, locale, weekStartsOn = 0, labels,
-    mode, selected, month: controlledMonth, onMonthChange, numberOfMonths = 1, footer,
+    mode, selected, month: controlledMonth, onMonthChange, numberOfMonths = 1, footer, dayMarker,
     defaultSelected: _defaultSelected, onChange: _onChange, minSelected: _minSelected, maxSelected: _maxSelected,
     minNights: _minNights, maxNights: _maxNights, excludeDisabled: _excludeDisabled, ...domProps
   } = props;
@@ -323,6 +325,7 @@ export const DatePicker = React.forwardRef<HTMLDivElement, DatePickerProps>(func
                           ? selectedDates.size <= (props.minSelected ?? 0)
                           : selectedDates.size >= (props.maxSelected ?? Infinity));
                         const unavailable = isUnavailable(date) || !rangeEndAllowed(date) || selectionLimit;
+                        const marker = dayMarker?.(date);
                         return (
                           <td key={column} role="gridcell" aria-selected={selectedDay} className="relative p-0.5">
                             {selectedDay && <span aria-hidden="true" className={cn(
@@ -337,12 +340,16 @@ export const DatePicker = React.forwardRef<HTMLDivElement, DatePickerProps>(func
                                 outsideMonth && !selectedDay && "text-sato-ink-subtle",
                                 unavailable && "opacity-50",
                               )}
-                              aria-label={fullLabel.format(date)} aria-current={sameDay(today, date) ? "date" : undefined}
+                              aria-label={[fullLabel.format(date), marker?.label].filter(Boolean).join(", ")} aria-current={sameDay(today, date) ? "date" : undefined}
                               aria-disabled={unavailable || undefined} disabled={disabled}
                               tabIndex={sameDay(activeDay, date) ? 0 : -1}
                               onKeyDown={(event) => onDayKey(event, date)} onClick={() => pick(date)}>
                               {dayLabel.format(date)}
                             </Button>
+                            {marker && <span aria-hidden="true" className={cn(
+                              "pointer-events-none absolute inset-x-0 bottom-1 flex justify-center",
+                              (outsideMonth || unavailable) && "opacity-60",
+                            )}>{marker.content}</span>}
                           </td>
                         );
                       })}
