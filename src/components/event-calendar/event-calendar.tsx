@@ -1,0 +1,245 @@
+import * as React from "react";
+import { RiArrowLeftSLine, RiArrowRightSLine } from "@remixicon/react";
+import { cn } from "../../lib/cn";
+import { changeMonth, day, monthStart } from "../../lib/date";
+import { Button } from "../button";
+import { ButtonGroup } from "../button-group";
+import { eventSpans, layoutWeek, type CalendarEvent, type CalendarEventTone, type EventSpan, type WeekSegment } from "./layout";
+
+export type EventCalendarView = "month" | "list";
+
+export interface EventCalendarLabels {
+  today?: string;
+  previousMonth?: string;
+  nextMonth?: string;
+  view?: string;
+  month?: string;
+  list?: string;
+  allDay?: string;
+  more?: (count: number) => string;
+  empty?: string;
+}
+
+export interface EventCalendarProps<E extends CalendarEvent = CalendarEvent>
+  extends Omit<React.HTMLAttributes<HTMLDivElement>, "children"> {
+  events: readonly E[];
+  month?: Date;
+  defaultMonth?: Date;
+  onMonthChange?: (month: Date) => void;
+  view?: EventCalendarView;
+  defaultView?: EventCalendarView;
+  onViewChange?: (view: EventCalendarView) => void;
+  onEventClick?: (event: E) => void;
+  /** Replaces an event's visible content. Must not contain interactive elements. */
+  renderEvent?: (event: E, context: { view: EventCalendarView }) => React.ReactNode;
+  maxEventsPerDay?: number;
+  locale?: string;
+  weekStartsOn?: 0 | 1 | 2 | 3 | 4 | 5 | 6;
+  actions?: React.ReactNode;
+  labels?: EventCalendarLabels;
+}
+
+const defaultLabels: Required<EventCalendarLabels> = {
+  today: "Today",
+  previousMonth: "Previous month",
+  nextMonth: "Next month",
+  view: "Calendar view",
+  month: "Month",
+  list: "List",
+  allDay: "All day",
+  more: (count) => `+${count} more`,
+  empty: "No events this month",
+};
+
+const barTones: Record<CalendarEventTone, string> = {
+  neutral: "bg-sato-tint text-sato-ink-subtle",
+  info: "bg-sato-info-tint text-sato-info",
+  success: "bg-sato-success-tint text-sato-success",
+  warning: "bg-sato-warning-tint text-sato-warning",
+  danger: "bg-sato-danger-tint text-sato-danger",
+  teal: "bg-sato-badge-teal-tint text-sato-badge-teal",
+  purple: "bg-sato-badge-purple-tint text-sato-badge-purple",
+};
+
+const dotTones: Record<CalendarEventTone, string> = {
+  neutral: "bg-sato-ink-subtle",
+  info: "bg-sato-info",
+  success: "bg-sato-success",
+  warning: "bg-sato-warning",
+  danger: "bg-sato-danger",
+  teal: "bg-sato-badge-teal",
+  purple: "bg-sato-badge-purple",
+};
+
+// Month cells use fixed rem heights so event rows line up without measuring the DOM.
+const dateHeight = 2;
+const rowHeight = 1.5;
+const weeksShown = 6;
+const weekdays = [0, 1, 2, 3, 4, 5, 6];
+
+interface CalendarItemProps {
+  name: string;
+  onClick?: () => void;
+  className?: string;
+  style?: React.CSSProperties;
+  children: React.ReactNode;
+}
+
+function CalendarItem({ name, onClick, className, style, children }: CalendarItemProps) {
+  const content = <>
+    <span className="sr-only">{name}</span>
+    <span aria-hidden="true" className="flex size-full min-w-0 items-center">{children}</span>
+  </>;
+  return onClick ? (
+    <button type="button" style={style} onClick={onClick}
+      className={cn("cursor-pointer text-start outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sato-focus", className)}>
+      {content}
+    </button>
+  ) : <div style={style} className={className}>{content}</div>;
+}
+
+function EventCalendarRoot<E extends CalendarEvent>(
+  {
+    events, month: controlledMonth, defaultMonth, onMonthChange, view: controlledView, defaultView = "month", onViewChange,
+    onEventClick, renderEvent, maxEventsPerDay = 3, locale, weekStartsOn = 0, actions, labels: customLabels,
+    className, "aria-label": ariaLabel, "aria-labelledby": labelledBy, ...props
+  }: EventCalendarProps<E>,
+  ref: React.ForwardedRef<HTMLDivElement>,
+) {
+  const labels = { ...defaultLabels, ...customLabels };
+  const today = day(new Date());
+  const [visibleMonth, setVisibleMonth] = React.useState(() => monthStart(defaultMonth ?? today));
+  const [localView, setLocalView] = React.useState(defaultView);
+  const month = controlledMonth ? monthStart(controlledMonth) : visibleMonth;
+  const view = controlledView ?? localView;
+  const titleId = React.useId();
+  const spans = React.useMemo(() => eventSpans(events), [events]);
+  const gridStart = day(month, -((month.getDay() - weekStartsOn + 7) % 7));
+
+  const monthFormat = new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" });
+  const fullDate = new Intl.DateTimeFormat(locale, { dateStyle: "full" });
+  const fullDateTime = new Intl.DateTimeFormat(locale, { dateStyle: "full", timeStyle: "short" });
+  const time = new Intl.DateTimeFormat(locale, { timeStyle: "short" });
+  const dayNumber = new Intl.DateTimeFormat(locale, { day: "numeric" });
+  const shortWeekday = new Intl.DateTimeFormat(locale, { weekday: "short" });
+  const longWeekday = new Intl.DateTimeFormat(locale, { weekday: "long" });
+
+  function showMonth(target: Date) {
+    const next = monthStart(target);
+    if (+next === +month) return;
+    if (controlledMonth === undefined) setVisibleMonth(next);
+    onMonthChange?.(next);
+  }
+
+  function showView(next: EventCalendarView) {
+    if (next === view) return;
+    if (controlledView === undefined) setLocalView(next);
+    onViewChange?.(next);
+  }
+
+  function eventName({ event, first, last, end }: EventSpan<E>) {
+    const when = event.allDay ? fullDate.formatRange(first, last)
+      : end ? fullDateTime.formatRange(event.start, end)
+      : fullDateTime.format(event.start);
+    return `${event.title}, ${when}`;
+  }
+
+  function renderSegment({ item, columns, row, continuesBefore, continuesAfter }: WeekSegment<E>, index: number) {
+    const { event, first, last } = item;
+    const tone = event.tone ?? "neutral";
+    const isBar = event.allDay || +first !== +last;
+    const startInset = continuesBefore ? 0 : 0.25;
+    const endInset = continuesAfter ? 0 : 0.25;
+    return (
+      <CalendarItem key={`${event.id}-${index}`} name={eventName(item)}
+        onClick={onEventClick && (() => onEventClick(event))}
+        className={cn(
+          "absolute z-10 overflow-hidden bg-sato-base text-xs text-sato-ink",
+          !continuesBefore && "rounded-s-sato-sm",
+          !continuesAfter && "rounded-e-sato-sm",
+        )}
+        style={{
+          top: `${dateHeight + row * rowHeight}rem`,
+          height: `${rowHeight - 0.125}rem`,
+          insetInlineStart: `${startInset}rem`,
+          width: `calc(${columns * 100}% - ${startInset + endInset}rem)`,
+        }}>
+        <span className={cn("flex size-full min-w-0 items-center gap-1 px-1.5", isBar ? cn("font-medium", barTones[tone]) : "hover:bg-sato-tint")}>
+          {renderEvent ? renderEvent(event, { view }) : <>
+            {!isBar && <span className={cn("size-1.5 shrink-0 rounded-full", dotTones[tone])} />}
+            {!isBar && <span className="shrink-0 tabular-nums text-sato-ink-subtle">{time.format(event.start)}</span>}
+            <span className="truncate">{event.title}</span>
+          </>}
+        </span>
+      </CalendarItem>
+    );
+  }
+
+  function renderDay(date: Date, column: number, segments: WeekSegment<E>[]) {
+    const isToday = +date === +today;
+    return (
+      <td key={column} role="gridcell"
+        className="relative border-t border-sato-hairline p-0 align-top not-first:border-s"
+        style={{ height: `${dateHeight + (maxEventsPerDay + 1) * rowHeight}rem` }}>
+        <div className="flex justify-end p-1">
+          <span aria-current={isToday ? "date" : undefined} className={cn(
+            "inline-flex h-6 min-w-6 items-center justify-center rounded-sato-control px-1 text-xs tabular-nums",
+            date.getMonth() !== month.getMonth() && "text-sato-ink-subtle",
+            isToday && "bg-sato-accent font-medium text-sato-accent-ink",
+          )}>{dayNumber.format(date)}</span>
+        </div>
+        {segments.map((segment, index) => segment.column === column && renderSegment(segment, index))}
+      </td>
+    );
+  }
+
+  return (
+    <div ref={ref} className={cn("min-w-0 overflow-hidden rounded-sato-card border border-sato-line bg-sato-base text-sm text-sato-ink", className)} {...props}>
+      <div className="flex flex-wrap items-center gap-2 p-3">
+        <Button variant="secondary" size="sm" onClick={() => showMonth(today)}>{labels.today}</Button>
+        <div className="flex items-center">
+          <Button variant="ghost" size="icon" className="size-7" aria-label={labels.previousMonth} onClick={() => showMonth(changeMonth(month, -1))}>
+            <RiArrowLeftSLine aria-hidden="true" className="rtl:-scale-x-100" />
+          </Button>
+          <Button variant="ghost" size="icon" className="size-7" aria-label={labels.nextMonth} onClick={() => showMonth(changeMonth(month, 1))}>
+            <RiArrowRightSLine aria-hidden="true" className="rtl:-scale-x-100" />
+          </Button>
+        </div>
+        <h2 id={titleId} aria-live="polite" className="font-semibold text-sato-ink-strong">{monthFormat.format(month)}</h2>
+        <div className="ms-auto flex flex-wrap items-center gap-2">
+          {actions}
+          <ButtonGroup aria-label={labels.view}>
+            {(["month", "list"] as const).map((option) => (
+              <Button key={option} variant="secondary" size="sm" aria-pressed={view === option}
+                className="aria-pressed:bg-sato-tint aria-pressed:text-sato-ink-strong not-aria-pressed:text-sato-ink-subtle"
+                onClick={() => showView(option)}>{labels[option]}</Button>
+            ))}
+          </ButtonGroup>
+        </div>
+      </div>
+      <div className="overflow-x-auto">
+        <table role="grid" aria-label={ariaLabel} aria-labelledby={labelledBy ?? (ariaLabel ? undefined : titleId)}
+          className="w-full min-w-[40rem] table-fixed border-separate border-spacing-0">
+          <thead><tr>
+            {weekdays.map((offset) => {
+              const date = day(gridStart, offset);
+              return <th key={offset} scope="col" abbr={longWeekday.format(date)}
+                className="border-t border-sato-hairline px-2 py-1.5 text-end text-xs font-normal text-sato-ink-subtle">{shortWeekday.format(date)}</th>;
+            })}
+          </tr></thead>
+          <tbody>
+            {Array.from({ length: weeksShown }, (_, week) => {
+              const weekStart = day(gridStart, week * 7);
+              const segments = layoutWeek(spans, weekStart);
+              return <tr key={week}>{weekdays.map((column) => renderDay(day(weekStart, column), column, segments))}</tr>;
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+export const EventCalendar = React.forwardRef(EventCalendarRoot) as <E extends CalendarEvent = CalendarEvent>(
+  props: EventCalendarProps<E> & React.RefAttributes<HTMLDivElement>,
+) => React.ReactElement | null;
