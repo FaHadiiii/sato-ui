@@ -1,6 +1,6 @@
-import { RiDeleteBinLine, RiFileCopyLine, RiPencilLine } from "@remixicon/react";
+import { RiCalendarLine, RiDeleteBinLine, RiFileCopyLine, RiPencilLine, RiTimeLine } from "@remixicon/react";
 import { cn } from "../../lib/cn";
-import { sameDay } from "../../lib/date";
+import { day, sameDay } from "../../lib/date";
 import { Button } from "../button";
 import { formatDuration } from "./editing";
 import { dotTones, type CalendarFormats } from "./event-item";
@@ -9,19 +9,26 @@ import type { EventCalendarEditingLabels } from "./event-editor";
 
 export function EventTitle({ event }: { event: CalendarEvent }) {
   return (
-    <span className="flex min-w-0 items-start gap-2 text-base font-semibold">
-      <span aria-hidden="true" className={cn("mt-1.5 size-3 shrink-0 rounded-sato-sm", dotTones[event.tone ?? "neutral"])} />
+    <span className="flex min-w-0 items-start gap-2.5 text-base font-semibold">
+      <span aria-hidden="true" className={cn("mx-0.5 mt-1.5 size-3 shrink-0 rounded-sato-sm", dotTones[event.tone ?? "neutral"])} />
       <span dir="auto" className="min-w-0 break-words">{event.title}</span>
     </span>
   );
 }
 
+/** Counts calendar days, which are not always 24 hours long. */
+const formatDays = (first: Date, last: Date, locale?: string) =>
+  new Intl.NumberFormat(locale, { style: "unit", unit: "day" }).format(Math.round((+day(last, 1) - +first) / 86_400_000));
+
 function describe(event: CalendarEvent, { fullDate, fullDateTime, time }: CalendarFormats, allDay: string, locale?: string) {
   const { first, last, end } = eventSpans([event])[0];
-  if (event.allDay) return [fullDate.formatRange(first, last), allDay];
+  if (event.allDay) {
+    const days = +first === +last ? "" : ` · ${formatDays(first, last, locale)}`;
+    return [fullDate.formatRange(first, last), allDay + days];
+  }
   if (!end) return [fullDate.format(first), time.format(event.start)];
   const duration = formatDuration(event.start, end, locale);
-  if (+first !== +last) return [fullDateTime.formatRange(event.start, end) + ` · ${duration}`];
+  if (+first !== +last) return [fullDateTime.formatRange(event.start, end), duration];
   // formatRange adds both dates when the end is midnight, on the next calendar day.
   const times = sameDay(end, first) ? time.formatRange(event.start, end) : `${time.format(event.start)} – ${time.format(end)}`;
   return [fullDate.format(first), `${times} · ${duration}`];
@@ -42,17 +49,18 @@ interface EventDetailsProps {
 
 export function EventDetails({ event, formats, allDay, locale, labels, pending, error, onEdit, onDuplicate, onDelete }: EventDetailsProps) {
   const [date, detail] = describe(event, formats, allDay, locale);
+  // bdi keeps "9:00 – 10:00 AM" in order when the page and the locale read in different directions.
   return <>
-    <div data-calendar-when="" className="text-sm">
-      <p className="text-sato-ink">{date}</p>
-      {detail && <p className="text-sato-ink-subtle">{detail}</p>}
+    <div data-calendar-when="" className="grid gap-2 text-sm text-sato-ink [&_svg]:mt-0.5 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-sato-ink-subtle">
+      <p className="flex gap-2.5"><RiCalendarLine aria-hidden="true" /><bdi>{date}</bdi></p>
+      <p className="flex gap-2.5"><RiTimeLine aria-hidden="true" /><bdi className="tabular-nums">{detail}</bdi></p>
     </div>
-    {error && <p role="alert" className="mt-2 text-xs text-sato-danger">{error}</p>}
+    {error && <p role="alert" className="mt-3 text-xs text-sato-danger">{error}</p>}
     {(onEdit || onDuplicate || onDelete) && (
-      <div className="mt-3 flex flex-wrap gap-2 border-t border-sato-hairline pt-3">
-        {onEdit && <Button size="sm" variant="secondary" disabled={pending} onClick={onEdit}><RiPencilLine aria-hidden="true" />{labels.edit}</Button>}
+      <div className="-mx-3 mt-3 -mb-3 flex flex-wrap items-center justify-end gap-2 border-t border-sato-hairline p-2">
+        {onDelete && <Button size="sm" variant="ghost" className="me-auto text-sato-danger" disabled={pending} onClick={onDelete}><RiDeleteBinLine aria-hidden="true" />{labels.delete}</Button>}
         {onDuplicate && <Button size="sm" variant="secondary" disabled={pending} onClick={onDuplicate}><RiFileCopyLine aria-hidden="true" />{labels.duplicate}</Button>}
-        {onDelete && <Button size="sm" variant="ghost" className="ms-auto text-sato-danger" disabled={pending} onClick={onDelete}><RiDeleteBinLine aria-hidden="true" />{labels.delete}</Button>}
+        {onEdit && <Button size="sm" disabled={pending} onClick={onEdit}><RiPencilLine aria-hidden="true" />{labels.edit}</Button>}
       </div>
     )}
   </>;

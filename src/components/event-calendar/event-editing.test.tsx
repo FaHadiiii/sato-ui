@@ -28,8 +28,8 @@ describe("details", () => {
   });
 
   it.each([
-    [{ start: at(10), end: at(12), allDay: true }, /June 10\s–\sThursday, June 11, 2026.*All day/],
-    [{ start: at(10, 22), end: at(12, 1) }, /June 10, 2026.*10:00\sPM.*June 12, 2026.*1:00\sAM · 1 day 3 hr/],
+    [{ start: at(10), end: at(12), allDay: true }, /June 10\s–\sThursday, June 11, 2026.*All day · 2 days$/],
+    [{ start: at(10, 22), end: at(12, 1) }, /June 10, 2026.*10:00\sPM.*June 12, 2026.*1:00\sAM.*1 day 3 hr$/],
     [{ start: at(10, 9), end: undefined }, /June 10, 2026.*9:00\sAM$/],
     [{ start: at(10, 22), end: at(11) }, /June 10, 2026.*10:00\sPM – 12:00\sAM · 2 hr/],
   ])("describes when an event happens %#", async (times, text) => {
@@ -40,7 +40,8 @@ describe("details", () => {
 
   it.each([
     [{ eventDetails: true }, []],
-    [{ onEventSave: () => {} }, ["Edit", "Duplicate"]],
+    [{ onEventSave: () => {} }, ["Duplicate", "Edit"]],
+    [{ onEventSave: () => {}, onEventDelete: () => {} }, ["Delete", "Duplicate", "Edit"]],
     [{ onEventDelete: () => {} }, ["Delete"]],
   ])("offers only allowed actions %#", async (props, names) => {
     render(<EventCalendar {...base} {...props} />);

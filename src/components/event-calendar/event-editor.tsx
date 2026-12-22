@@ -1,5 +1,7 @@
 import * as React from "react";
 import { RiCloseLine } from "@remixicon/react";
+import { cn } from "../../lib/cn";
+import { layerPanelClassName } from "../../lib/layer";
 import { Button } from "../button";
 import { Dialog } from "../dialog";
 import { Popover, PopoverClose } from "../popover";
@@ -296,11 +298,11 @@ export function EventEditor<E extends CalendarEvent>({
         <div data-calendar-details="dialog">{card}</div>
       </Dialog>
     ) : (
-      <Popover title={<span className="block pe-8"><EventTitle event={event} /></span>} className="w-80" anchor={anchor} {...cardProps}>
-        <PopoverClose render={<Button variant="ghost" size="icon" />} className="absolute end-2 top-2 size-7" aria-label={labels.close}>
+      <Popover title={<span className="block py-2 ps-3 pe-11"><EventTitle event={event} /></span>} className="w-88 max-w-[calc(100vw-2rem)] p-0.5" anchor={anchor} {...cardProps}>
+        <PopoverClose render={<Button variant="ghost" size="icon" />} className="absolute end-1.5 top-1.5 size-7" aria-label={labels.close}>
           <RiCloseLine aria-hidden="true" />
         </PopoverClose>
-        <div className="mt-1 ps-5">{card}</div>
+        <div className={cn(layerPanelClassName, "p-3")}>{card}</div>
       </Popover>
     ))}
     {form && (
