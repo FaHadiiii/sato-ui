@@ -82,6 +82,7 @@ import { AppShellBlock, appShellPages, appShellRoute } from "./app-shell-preview
 import { BackgroundPreview, BackgroundUsage } from "./background-reference";
 import { FileUploaderExample } from "./file-uploader-example";
 import { StepperExample } from "./stepper-example";
+import { BlockPreviewFrame } from "./block-preview-frame";
 import { EventCalendarExample } from "./event-calendar-example";
 import { BentoExample } from "./bento-example";
 import { NavbarExample } from "./navbar-example";
@@ -727,7 +728,9 @@ function ReferencePage({ component, section }: { component: ComponentDoc<Compone
       ) : (
         <>
           <div id="preview" tabIndex={-1} className="grid gap-2 scroll-mt-6">
-            <DemoFilter.Provider value={{ section, component: component.name }}><ComponentsPage /></DemoFilter.Provider>
+            {component.name === "Event Calendar"
+              ? <BlockPreviewFrame preview="event-calendar" title={component.name} desktop={<EventCalendarExample />} />
+              : <DemoFilter.Provider value={{ section, component: component.name }}><ComponentsPage /></DemoFilter.Provider>}
             {component.name === "Table" && <p className="text-sm text-sato-ink-subtle">The preview uses static rows. The usage example connects the same table styling to a TanStack v8 instance.</p>}
           </div>
           <section aria-labelledby="usage-heading" className="grid min-w-0 gap-2">
