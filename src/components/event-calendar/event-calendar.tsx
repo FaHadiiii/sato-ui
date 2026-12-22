@@ -1,5 +1,5 @@
 import * as React from "react";
-import { RiArrowLeftSLine, RiArrowRightSLine } from "@remixicon/react";
+import { RiAddLine, RiArrowLeftSLine, RiArrowRightSLine } from "@remixicon/react";
 import { cn } from "../../lib/cn";
 import { changeMonth, day, monthStart } from "../../lib/date";
 import { FieldContext } from "../../lib/field-context";
@@ -8,7 +8,7 @@ import { ButtonGroup } from "../button-group";
 import type { DatePickerProps } from "../date-picker";
 import { Select } from "../select";
 import { DaySidebar } from "./day-sidebar";
-import { eventRef } from "./editing";
+import { eventRef, newDraft, newEventId, proposedStart, type EventDraft } from "./editing";
 import { defaultEditingLabels, EventEditor, type EventCalendarEditingLabels, type OpenEditor } from "./event-editor";
 import { calendarFormats, remInPixels, type CalendarContext } from "./event-item";
 import { eventSpans, type CalendarEvent } from "./layout";
@@ -202,8 +202,33 @@ function EventCalendarRoot<E extends CalendarEvent>(
 
   function openEvent(event: E, trigger: HTMLElement) {
     onEventClick?.(event);
-    if (eventDetails) setOpen({ kind: "details", ref: eventRef(events, event), trigger, rangeKey });
+    if (eventDetails) show({ kind: "details", ref: eventRef(events, event), trigger, rangeKey });
   }
+
+  // A pending save or delete keeps the editor.
+  const show = (next: OpenEditor<E>) => setOpen((current) => (current?.pending ? current : next));
+  const openForm = (initial: EventDraft, trigger: HTMLElement) => show({ kind: "form", id: newEventId(), initial, trigger });
+
+  // A press that closes the card should not also add an event.
+  const cardOpen = React.useRef(false);
+  const closesCard = React.useRef(false);
+  React.useEffect(() => { cardOpen.current = open?.kind === "details"; });
+  React.useEffect(() => {
+    const onPress = (event: Event) => { closesCard.current = event.type === "pointerdown" && cardOpen.current; };
+    window.addEventListener("pointerdown", onPress, true);
+    window.addEventListener("keydown", onPress, true);
+    return () => {
+      window.removeEventListener("pointerdown", onPress, true);
+      window.removeEventListener("keydown", onPress, true);
+    };
+  }, []);
+
+  function openDate(next: Date, clicked: { allDay: boolean }, trigger: HTMLElement) {
+    onDateClick?.(next, clicked);
+    if (onEventSave && !closesCard.current) openForm(newDraft(next, clicked.allDay), trigger);
+  }
+
+  const editingLabels = withDefaults(defaultEditingLabels, labels.editing);
 
   const context: CalendarContext<E> = {
     spans, date, now, today, narrow, shown, view, views: offeredViews, labels, formats, weekStartsOn,
@@ -211,7 +236,7 @@ function EventCalendarRoot<E extends CalendarEvent>(
     labelledBy: labelledBy ?? (ariaLabel ? undefined : titleId), ariaLabel,
     selectDate, showView, renderEvent,
     openEvent: onEventClick || eventDetails ? openEvent : undefined,
-    openDate: onDateClick && ((next, clicked) => onDateClick(next, clicked)),
+    openDate: onDateClick || onEventSave ? openDate : undefined,
   };
 
   return (
@@ -230,6 +255,11 @@ function EventCalendarRoot<E extends CalendarEvent>(
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {actions}
+          {onEventSave && (
+            <Button size="sm" onClick={(event) => openForm(newDraft(proposedStart(date, new Date()), false), event.currentTarget)}>
+              <RiAddLine aria-hidden="true" />{editingLabels.add}
+            </Button>
+          )}
           <ButtonGroup>
             <Button variant="secondary" size="icon" className="size-7" aria-label={labels.previous} onClick={() => move(-1)}>
               <RiArrowLeftSLine aria-hidden="true" className="rtl:-scale-x-100" />
@@ -257,8 +287,8 @@ function EventCalendarRoot<E extends CalendarEvent>(
       )}
       {view === "list" && <ListView context={context} />}
       {(eventDetails || onEventSave) && (
-        <EventEditor context={context} labels={withDefaults(defaultEditingLabels, labels.editing)} locale={locale} events={events}
-          open={open} setOpen={setOpen} rangeKey={rangeKey} root={root} canSave={!!onEventSave} onEventDelete={onEventDelete} />
+        <EventEditor context={context} labels={editingLabels} locale={locale} events={events}
+          open={open} setOpen={setOpen} rangeKey={rangeKey} root={root} onEventSave={onEventSave} onEventDelete={onEventDelete} />
       )}
     </div>
   );

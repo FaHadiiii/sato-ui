@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { EventCalendar, type CalendarEvent } from "./index";
@@ -120,5 +120,243 @@ describe("details", () => {
     expect(screen.queryByRole("button", { name: "Add event" })).not.toBeInTheDocument();
     expect(container.querySelector("[data-calendar-slot]")).toBeNull();
     expect(screen.queryByRole("region", { name: "Notifications" })).not.toBeInTheDocument();
+  });
+});
+
+describe("form", () => {
+  const latest = (save: ReturnType<typeof vi.fn>) => save.mock.lastCall as [Meeting, { action: string; previous?: Meeting }];
+  const field = (name: string) => screen.getByLabelText(name) as HTMLInputElement;
+  const set = (name: string, value: string) => fireEvent.change(field(name), { target: { value } });
+  const press = (name: string) => userEvent.click(screen.getByRole("button", { name }));
+  const values = () => ["Starts", "Start time", "Ends", "End time"].map((name) => (screen.queryByLabelText(name) as HTMLInputElement | null)?.value);
+
+  async function edit() {
+    await userEvent.click(item());
+    await card();
+    await press("Edit");
+    return card("Edit event");
+  }
+
+  async function add() {
+    await press("Add event");
+    return card("Add event");
+  }
+
+  it("edits an event", async () => {
+    const save = vi.fn();
+    render(<EventCalendar {...base} onEventSave={save} />);
+    await edit();
+    await waitFor(() => expect(field("Title")).toHaveFocus());
+    expect(values()).toEqual(["2026-06-10", "09:00", "2026-06-10", "09:30"]);
+    set("Title", " Sync ");
+    set("Start time", "10:00");
+    await press("Save");
+    expect(save).toHaveBeenCalledExactlyOnceWith(
+      { ...standup, title: "Sync", start: at(10, 10), end: at(10, 10, 30) }, { action: "edit", previous: standup },
+    );
+    await closed();
+    await waitFor(() => expect(item()).toHaveFocus());
+  });
+
+  it("moves the end after a start date is cleared and typed again", async () => {
+    render(<EventCalendar {...base} onEventSave={() => {}} />);
+    await edit();
+    set("Starts", "");
+    set("Starts", "2026-07-01");
+    expect(values()).toEqual(["2026-07-01", "09:00", "2026-07-01", "09:30"]);
+  });
+
+  it("adds an event from the header", async () => {
+    const save = vi.fn();
+    render(<EventCalendar {...base} onEventSave={save} />);
+    await add();
+    expect(values()).toEqual(["2026-06-10", "09:00", "2026-06-10", "10:00"]);
+    set("Title", "Trip");
+    await userEvent.click(screen.getByRole("switch", { name: "All day" }));
+    expect(values()).toEqual(["2026-06-10", undefined, "2026-06-10", undefined]);
+    await press("Save");
+    expect(save).toHaveBeenCalledExactlyOnceWith(
+      { id: expect.stringMatching(/./), title: "Trip", start: at(10), end: at(11), allDay: true, tone: "neutral" }, { action: "add" },
+    );
+    await add();
+    set("Title", "Second");
+    await press("Save");
+    expect(latest(save)[0].id).not.toBe(save.mock.calls[0][0].id);
+  });
+
+  it("adds an event on a pressed day", async () => {
+    const onDateClick = vi.fn();
+    render(<EventCalendar {...base} onEventSave={() => {}} onDateClick={onDateClick} />);
+    await userEvent.click(screen.getByRole("button", { name: /June 18/ }));
+    await card("Add event");
+    expect(onDateClick).toHaveBeenCalledExactlyOnceWith(at(18), { allDay: true });
+    expect(screen.getByRole("switch", { name: "All day" })).toBeChecked();
+    expect(values()).toEqual(["2026-06-18", undefined, "2026-06-18", undefined]);
+  });
+
+  it("adds an event at a pressed time", async () => {
+    const { container } = render(<EventCalendar {...base} defaultView="day" onEventSave={() => {}} />);
+    const slots = container.querySelectorAll("[data-calendar-slot]");
+    expect(slots).toHaveLength(48);
+    await userEvent.click(slots[27]);
+    await card("Add event");
+    expect(values()).toEqual(["2026-06-10", "13:30", "2026-06-10", "14:30"]);
+  });
+
+  it("reads a narrow day before adding", async () => {
+    vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(360);
+    render(<EventCalendar {...base} onEventSave={() => {}} />);
+    await userEvent.click(screen.getByRole("button", { name: /June 18/ }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /June 18/ }));
+    expect(await card("Add event")).toBeInTheDocument();
+  });
+
+  it("only closes the card when a day is pressed", async () => {
+    render(<EventCalendar {...base} onEventSave={() => {}} />);
+    await userEvent.click(item());
+    await card();
+    await userEvent.click(screen.getByRole("button", { name: /June 18/ }));
+    await closed();
+    await userEvent.click(screen.getByRole("button", { name: /June 18/ }));
+    expect(await card("Add event")).toBeInTheDocument();
+  });
+
+  it("shows field errors", async () => {
+    const save = vi.fn();
+    render(<EventCalendar {...base} onEventSave={save} />);
+    await edit();
+    set("Title", " ");
+    set("End time", "08:00");
+    await press("Save");
+    expect(field("Title")).toHaveAccessibleDescription("Enter a title");
+    expect(field("Ends")).toHaveAccessibleDescription("End must be after the start");
+    expect(field("Title")).toHaveFocus();
+    set("Title", "Sync");
+    set("End time", "");
+    await press("Save");
+    expect(field("Ends")).toHaveAccessibleDescription("Enter both an end date and time, or leave both empty");
+    set("Starts", "");
+    await press("Save");
+    expect(field("Starts")).toHaveAccessibleDescription("Enter a valid start");
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("does not drop a half-typed end", async () => {
+    const save = vi.fn();
+    render(<EventCalendar {...base} onEventSave={save} />);
+    await edit();
+    set("Ends", "");
+    set("End time", "");
+    Object.defineProperty(field("Ends"), "validity", { value: { badInput: true } });
+    await press("Save");
+    expect(field("Ends")).toBeInvalid();
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("saves once and cannot close while saving", async () => {
+    let finish = () => {};
+    const save = vi.fn(() => new Promise<void>((resolve) => { finish = resolve; }));
+    render(<EventCalendar {...base} onEventSave={save} />);
+    const dialog = await edit();
+    const form = dialog.querySelector("form")!;
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+    expect(save).toHaveBeenCalledOnce();
+    await waitFor(() => expect(within(dialog).getByRole("button", { name: /Save/ })).toHaveAttribute("aria-busy", "true"));
+    await userEvent.keyboard("{Escape}");
+    expect(dialog).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Cancel" })).toBeDisabled();
+    finish();
+    await closed();
+  });
+
+  it("does not save again while closing", async () => {
+    const save = vi.fn();
+    render(<EventCalendar {...base} onEventSave={save} />);
+    const form = (await edit()).querySelector("form")!;
+    act(() => {
+      form.requestSubmit();
+      form.requestSubmit();
+    });
+    expect(save).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["throws", () => { throw new Error("offline"); }],
+    ["rejects", () => Promise.reject(new Error("offline"))],
+  ])("keeps the form when saving %s", async (_, fail) => {
+    const save = vi.fn().mockImplementationOnce(fail);
+    render(<EventCalendar {...base} onEventSave={save} />);
+    await edit();
+    set("Title", "Sync");
+    await press("Save");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't save. Try again.");
+    expect(field("Title")).toHaveValue("Sync");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save" })).toHaveFocus());
+    await press("Save");
+    await closed();
+    expect(save).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps typed values when events change", async () => {
+    const save = vi.fn();
+    const { rerender } = render(<EventCalendar {...base} onEventSave={save} />);
+    await edit();
+    set("Title", "Sync");
+    const newer = { ...standup, room: "Red" };
+    rerender(<EventCalendar {...base} events={[newer]} onEventSave={save} />);
+    expect(field("Title")).toHaveValue("Sync");
+    await press("Save");
+    expect(save).toHaveBeenCalledExactlyOnceWith({ ...newer, title: "Sync" }, { action: "edit", previous: newer });
+  });
+
+  it("still saves when the event is gone", async () => {
+    const save = vi.fn();
+    const { rerender } = render(<EventCalendar {...base} onEventSave={save} />);
+    await edit();
+    set("Title", "Sync");
+    rerender(<EventCalendar {...base} events={[]} onEventSave={save} />);
+    await press("Save");
+    expect(save).toHaveBeenCalledExactlyOnceWith({ ...standup, title: "Sync" }, { action: "edit", previous: standup });
+  });
+
+  it("closes only untouched forms on an outside press", async () => {
+    render(<EventCalendar {...base} onEventSave={() => {}} />);
+    await add();
+    await userEvent.click(document.body);
+    await closed();
+    await add();
+    set("Title", "Trip");
+    await userEvent.click(document.body);
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    await press("Cancel");
+    await closed();
+    await add();
+    expect(field("Title")).toHaveValue("");
+    set("Title", "Trip");
+    await userEvent.keyboard("{Escape}");
+    await closed();
+  });
+
+  it("does not submit a surrounding form", async () => {
+    const submit = vi.fn((event: { preventDefault: () => void }) => event.preventDefault());
+    const save = vi.fn();
+    render(<form onSubmit={submit}><EventCalendar {...base} onEventSave={save} /></form>);
+    await add();
+    await userEvent.type(field("Title"), "Trip{Enter}");
+    expect(save).toHaveBeenCalledOnce();
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it("survives unmounting while saving", async () => {
+    let fail = (_: Error) => {};
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { unmount } = render(<EventCalendar {...base} onEventSave={() => new Promise((_, reject) => { fail = reject; })} />);
+    await edit();
+    await press("Save");
+    unmount();
+    await act(async () => fail(new Error("offline")));
+    expect(errors).not.toHaveBeenCalled();
   });
 });
