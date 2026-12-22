@@ -45,8 +45,10 @@ export interface CalendarContext<E extends CalendarEvent> {
   ariaLabel?: string;
   selectDate: (date: Date) => void;
   showView: (view: EventCalendarView) => void;
-  onEventClick?: (event: E) => void;
-  onDateClick?: (date: Date, context: { allDay: boolean }) => void;
+  /** Set when events can be activated. Receives the activated element. */
+  openEvent?: (event: E, trigger: HTMLElement) => void;
+  /** Set when days and times can be activated. */
+  openDate?: (date: Date, context: { allDay: boolean }, trigger: HTMLElement) => void;
   renderEvent?: (event: E, context: { view: EventCalendarView }) => React.ReactNode;
 }
 
@@ -110,7 +112,7 @@ export function eventsByDay<E extends CalendarEvent>(spans: readonly EventSpan<E
 
 interface CalendarItemProps {
   name: string;
-  onClick?: () => void;
+  onClick?: React.MouseEventHandler<HTMLButtonElement>;
   className?: string;
   style?: React.CSSProperties;
   children: React.ReactNode;
@@ -147,13 +149,13 @@ interface EventChipProps<E extends CalendarEvent> {
 /** An event over one or more days, placed in the cell of its first visible day. */
 export function EventChip<E extends CalendarEvent>({ context, segment, offset = 0, className }: EventChipProps<E>) {
   const { item, columns, row, continuesBefore, continuesAfter } = segment;
-  const { formats, onEventClick, renderEvent, view } = context;
+  const { formats, openEvent, renderEvent, view } = context;
   const { event, first, last } = item;
   const spansDays = event.allDay || +first !== +last;
   const startInset = continuesBefore ? 0 : 0.25;
   const endInset = continuesAfter ? 0 : 0.25;
   return (
-    <CalendarItem name={eventName(item, formats)} onClick={onEventClick && (() => onEventClick(event))}
+    <CalendarItem name={eventName(item, formats)} onClick={openEvent && ((click) => openEvent(event, click.currentTarget))}
       className={cn(
         // Some tints are translucent, so keep the grid lines from showing through.
         "absolute z-10 overflow-hidden bg-sato-base text-xs",
@@ -172,7 +174,7 @@ export function EventChip<E extends CalendarEvent>({ context, segment, offset = 
         chipTones[event.tone ?? "neutral"],
         continuesBefore && "border-s-0",
         continuesAfter && "border-e-0",
-        onEventClick && "hover:border-current/50",
+        openEvent && "hover:border-current/50",
       )}>
         {renderEvent ? renderEvent(event, { view }) : <>
           <span dir="auto" className="truncate font-medium">{event.title}</span>
@@ -206,13 +208,13 @@ interface DayEventsProps<E extends CalendarEvent> {
 }
 
 export function DayEvents<E extends CalendarEvent>({ context, date, items = eventsByDay(context.spans, date, context.formats) }: DayEventsProps<E>) {
-  const { formats, onEventClick } = context;
+  const { formats, openEvent } = context;
   return (
     <ul className="p-1">
       {items.map(({ item, when }) => (
         <li key={item.key}>
-          <CalendarItem name={eventName(item, formats)} onClick={onEventClick && (() => onEventClick(item.event))}
-            className={cn(rowClassName, onEventClick && "hover:bg-sato-tint")}>
+          <CalendarItem name={eventName(item, formats)} onClick={openEvent && ((click) => openEvent(item.event, click.currentTarget))}
+            className={cn(rowClassName, openEvent && "hover:bg-sato-tint")}>
             <EventRow context={context} event={item.event} when={when} />
           </CalendarItem>
         </li>
@@ -231,12 +233,13 @@ interface MoreEventsProps<E extends CalendarEvent> {
 }
 
 export function MoreEvents<E extends CalendarEvent>({ context, date, count, spans = context.spans, offset = 0 }: MoreEventsProps<E>) {
-  const { formats, labels, onEventClick, visibleRows } = context;
+  const { formats, labels, openEvent, visibleRows } = context;
+  const button = React.useRef<HTMLButtonElement>(null);
   const title = formats.fullDate.format(date);
   const more = labels.more(count);
   return (
     <Popover title={title} className="w-72" trigger={
-      <button type="button" data-calendar-item="" aria-label={`${more}, ${title}`}
+      <button ref={button} type="button" data-calendar-item="" aria-label={`${more}, ${title}`}
         className={cn(itemClassName, "absolute inset-x-1 truncate rounded-sato-sm px-1.5 text-xs text-sato-ink-subtle hover:bg-sato-tint")}
         style={{ top: `${offset + visibleRows * rowHeight}rem`, height: `${rowHeight - 0.125}rem` }}>{more}</button>
     }>
@@ -246,8 +249,8 @@ export function MoreEvents<E extends CalendarEvent>({ context, date, count, span
             <EventRow context={context} event={item.event} when={when} />
           </ItemContent>;
           return <li key={item.key}>
-            {onEventClick
-              ? <PopoverClose className={cn(itemClassName, rowClassName, "hover:bg-sato-tint")} onClick={() => onEventClick(item.event)}>{content}</PopoverClose>
+            {openEvent
+              ? <PopoverClose className={cn(itemClassName, rowClassName, "hover:bg-sato-tint")} onClick={() => openEvent(item.event, button.current!)}>{content}</PopoverClose>
               : <div className={cn("relative", rowClassName)}>{content}</div>}
           </li>;
         })}

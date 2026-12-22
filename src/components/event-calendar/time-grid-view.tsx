@@ -21,7 +21,7 @@ interface TimeGridViewProps<E extends CalendarEvent> {
 }
 
 export function TimeGridView<E extends CalendarEvent>({ context, start, days }: TimeGridViewProps<E>) {
-  const { spans, date: selected, narrow, shown, now, today, labels, formats, views, visibleRows, selectDate, showView, onEventClick, onDateClick, renderEvent, view } = context;
+  const { spans, date: selected, narrow, shown, now, today, labels, formats, views, visibleRows, selectDate, showView, openEvent, openDate, renderEvent, view } = context;
   const scroller = React.useRef<HTMLDivElement>(null);
   const placedStart = React.useRef<number | undefined>(undefined);
   const openingDay = React.useRef(false);
@@ -81,10 +81,10 @@ export function TimeGridView<E extends CalendarEvent>({ context, start, days }: 
     if (!visible) selectDate(next);
   }
 
-  function onSlotClick(date: Date, slot: number) {
+  function onSlotClick(date: Date, slot: number, trigger: HTMLElement) {
     setFocus({ day: date, slot, selected: +date });
     selectDate(date);
-    onDateClick?.(slotTime(date, slot), { allDay: false });
+    openDate?.(slotTime(date, slot), { allDay: false }, trigger);
   }
 
   function renderHeading(date: Date) {
@@ -110,7 +110,7 @@ export function TimeGridView<E extends CalendarEvent>({ context, start, days }: 
     const startsToday = +item.first === +date;
     const when = startsToday || !item.end ? compactTime(event.start, formats) : `– ${compactTime(item.end, formats)}`;
     return (
-      <CalendarItem key={item.key} name={eventName(item, formats)} onClick={onEventClick && (() => onEventClick(event))}
+      <CalendarItem key={item.key} name={eventName(item, formats)} onClick={openEvent && ((click) => openEvent(event, click.currentTarget))}
         className="pointer-events-auto absolute rounded-sato-control p-px text-xs"
         style={{
           top: toRem(from),
@@ -123,7 +123,7 @@ export function TimeGridView<E extends CalendarEvent>({ context, start, days }: 
             "flex size-full min-w-0 rounded-[inherit] border px-1 py-0.5",
             to - from < 45 ? "items-center gap-1" : "flex-col",
             chipTones[event.tone ?? "neutral"],
-            onEventClick && "hover:border-current/50",
+            openEvent && "hover:border-current/50",
           )}>
             {renderEvent ? renderEvent(event, { view }) : <>
               <span dir="auto" className="truncate font-medium">{event.title}</span>
@@ -137,7 +137,7 @@ export function TimeGridView<E extends CalendarEvent>({ context, start, days }: 
 
   return (
     <div ref={scroller} data-calendar-scroll="" role="group" aria-label={context.ariaLabel} aria-labelledby={context.labelledBy}
-      tabIndex={onDateClick || onEventClick ? -1 : 0}
+      tabIndex={openDate || openEvent ? -1 : 0}
       // Keeps focused items clear of the fixed headings.
       style={{ scrollPaddingTop: `${headingHeight}rem`, scrollPaddingInlineStart: `${gutterWidth}rem` }}
       className={cn("relative min-w-0 overflow-auto outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sato-focus", narrow ? "h-[40rem]" : "flex-1")}>
@@ -185,10 +185,10 @@ export function TimeGridView<E extends CalendarEvent>({ context, start, days }: 
                     style: { height: `${hourHeight / 2}rem` },
                     className: cn("block w-full border-sato-hairline", slot > 0 && "border-t", slot % 2 === 1 && "border-dashed"),
                   };
-                  return onDateClick ? (
+                  return openDate ? (
                     <button key={slot} {...slotProps} type="button" data-calendar-slot="" aria-label={formats.fullDateTime.format(slotTime(date, slot))}
                       tabIndex={+activeDay === +date && focus.slot === slot ? 0 : -1}
-                      onKeyDown={(event) => onSlotKey(event, date, slot)} onClick={() => onSlotClick(date, slot)}
+                      onKeyDown={(event) => onSlotKey(event, date, slot)} onClick={(event) => onSlotClick(date, slot, event.currentTarget)}
                       className={cn(slotProps.className, "cursor-pointer outline-none hover:bg-sato-tint focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sato-focus")} />
                   ) : <div key={slot} {...slotProps} />;
                 })}

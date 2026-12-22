@@ -15,7 +15,7 @@ interface MonthViewProps<E extends CalendarEvent> {
 }
 
 export function MonthView<E extends CalendarEvent>({ context, start, end }: MonthViewProps<E>) {
-  const { spans, date: selected, today, narrow, labels, formats, weekStartsOn, visibleRows, selectDate, onDateClick } = context;
+  const { spans, date: selected, today, narrow, labels, formats, weekStartsOn, visibleRows, selectDate, openDate } = context;
   const headingId = React.useId();
   const grid = React.useRef<HTMLTableElement>(null);
   // Arrow keys move focus without selecting. A new selection takes focus back.
@@ -56,7 +56,7 @@ export function MonthView<E extends CalendarEvent>({ context, start, end }: Mont
     if (inMonth(date)) setFocus({ day: date, selected: +selected });
     selectDate(date);
     // The first click on a narrow day shows its events, so it should not also open an app's form.
-    if (!narrow || +date === +selected) onDateClick?.(date, { allDay: true });
+    if (!narrow || +date === +selected) openDate?.(date, { allDay: true }, event.currentTarget.querySelector<HTMLElement>("[data-calendar-day]")!);
   }
 
   function renderDay(date: Date, column: number, segments: WeekSegment<E>[]) {

@@ -8,6 +8,8 @@ import { ButtonGroup } from "../button-group";
 import type { DatePickerProps } from "../date-picker";
 import { Select } from "../select";
 import { DaySidebar } from "./day-sidebar";
+import { eventRef } from "./editing";
+import { defaultEditingLabels, EventEditor, type EventCalendarEditingLabels, type OpenEditor } from "./event-editor";
 import { calendarFormats, remInPixels, type CalendarContext } from "./event-item";
 import { eventSpans, type CalendarEvent } from "./layout";
 import { ListView } from "./list-view";
@@ -21,6 +23,8 @@ export interface EventCalendarRange {
   /** Exclusive: the day after the last visible one. */
   end: Date;
 }
+
+export type EventSaveAction = "add" | "edit" | "duplicate" | "restore";
 
 export interface EventCalendarLabels {
   today?: string;
@@ -38,6 +42,8 @@ export interface EventCalendarLabels {
   emptyDay?: string;
   /** Labels for the date picker beside the day view. */
   datePicker?: DatePickerProps["labels"];
+  /** Text for viewing, adding, editing, and deleting events. */
+  editing?: EventCalendarEditingLabels;
 }
 
 export interface EventCalendarProps<E extends CalendarEvent = CalendarEvent>
@@ -57,6 +63,12 @@ export interface EventCalendarProps<E extends CalendarEvent = CalendarEvent>
   onEventClick?: (event: E) => void;
   /** Called after a day or time is selected. */
   onDateClick?: (date: Date, context: { allDay: boolean }) => void;
+  /** Turns on adding, editing, and duplicating. Apply the change to `events`. A returned promise shows progress, and a rejection keeps the form open. */
+  onEventSave?: (event: E | CalendarEvent, context: { action: EventSaveAction; previous?: E }) => void | Promise<unknown>;
+  /** Turns on deleting. Remove the event from `events`. */
+  onEventDelete?: (event: E) => void | Promise<unknown>;
+  /** Shows a card when an event is activated. Defaults to true with `onEventSave` or `onEventDelete`. */
+  eventDetails?: boolean;
   /** Replaces an event's visible content. Must not contain interactive elements. */
   renderEvent?: (event: E, context: { view: EventCalendarView }) => React.ReactNode;
   maxEventsPerDay?: number;
@@ -82,7 +94,13 @@ const defaultLabels: Required<EventCalendarLabels> = {
   empty: "No events this month",
   emptyDay: "No events this day",
   datePicker: {},
+  editing: {},
 };
+
+/** Fills in labels an app leaves out or passes as undefined. */
+function withDefaults<T extends object>(defaults: Required<T>, custom: T | undefined) {
+  return { ...defaults, ...Object.fromEntries(Object.entries(custom ?? {}).filter(([, label]) => label != null)) } as Required<T>;
+}
 
 const allViews: readonly EventCalendarView[] = ["month", "week", "day", "list"];
 
@@ -129,15 +147,13 @@ function useWidth(element: React.RefObject<HTMLElement | null>) {
 function EventCalendarRoot<E extends CalendarEvent>(
   {
     events, date: controlledDate, defaultDate, onDateChange, view: controlledView, defaultView = "month", onViewChange,
-    views, onRangeChange, onEventClick, onDateClick, renderEvent, maxEventsPerDay = 3, locale, weekStartsOn = 0,
+    views, onRangeChange, onEventClick, onDateClick, onEventSave, onEventDelete,
+    eventDetails = !!(onEventSave || onEventDelete), renderEvent, maxEventsPerDay = 3, locale, weekStartsOn = 0,
     actions, daySidebar, labels: customLabels, className, "aria-label": ariaLabel, "aria-labelledby": labelledBy, ...props
   }: EventCalendarProps<E>,
   ref: React.ForwardedRef<HTMLDivElement>,
 ) {
-  const labels = {
-    ...defaultLabels,
-    ...Object.fromEntries(Object.entries(customLabels ?? {}).filter(([, label]) => label != null)),
-  } as Required<EventCalendarLabels>;
+  const labels = withDefaults(defaultLabels, customLabels);
   const root = React.useRef<HTMLDivElement>(null);
   React.useImperativeHandle(ref, () => root.current!, []);
   const { narrow, shown } = useWidth(root);
@@ -181,11 +197,21 @@ function EventCalendarRoot<E extends CalendarEvent>(
     : view === "week" ? formats.mediumDate.formatRange(range.start, lastDay)
     : formats.mediumDate.formatRange(monthStart(date), day(changeMonth(monthStart(date), 1), -1));
 
+  const [open, setOpen] = React.useState<OpenEditor<E>>();
+  const rangeKey = `${+range.start}-${+range.end}`;
+
+  function openEvent(event: E, trigger: HTMLElement) {
+    onEventClick?.(event);
+    if (eventDetails) setOpen({ kind: "details", ref: eventRef(events, event), trigger, rangeKey });
+  }
+
   const context: CalendarContext<E> = {
     spans, date, now, today, narrow, shown, view, views: offeredViews, labels, formats, weekStartsOn,
     visibleRows: Number.isNaN(maxEventsPerDay) ? 3 : Math.max(1, Math.trunc(maxEventsPerDay)),
     labelledBy: labelledBy ?? (ariaLabel ? undefined : titleId), ariaLabel,
-    selectDate, showView, onEventClick, onDateClick, renderEvent,
+    selectDate, showView, renderEvent,
+    openEvent: onEventClick || eventDetails ? openEvent : undefined,
+    openDate: onDateClick && ((next, clicked) => onDateClick(next, clicked)),
   };
 
   return (
@@ -230,6 +256,10 @@ function EventCalendarRoot<E extends CalendarEvent>(
         </div>
       )}
       {view === "list" && <ListView context={context} />}
+      {(eventDetails || onEventSave) && (
+        <EventEditor context={context} labels={withDefaults(defaultEditingLabels, labels.editing)} locale={locale} events={events}
+          open={open} setOpen={setOpen} rangeKey={rangeKey} root={root} canSave={!!onEventSave} onEventDelete={onEventDelete} />
+      )}
     </div>
   );
 }
