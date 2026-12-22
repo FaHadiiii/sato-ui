@@ -1,0 +1,113 @@
+import * as React from "react";
+import { cn } from "../../lib/cn";
+import { changeMonth, day } from "../../lib/date";
+import { EventChip, MoreEvents, rowHeight, useFocusAfterChange, type CalendarContext } from "./event-item";
+import { layoutDays, type CalendarEvent, type WeekSegment } from "./layout";
+
+const dateHeight = 2;
+const weekdays = [0, 1, 2, 3, 4, 5, 6];
+
+interface MonthViewProps<E extends CalendarEvent> {
+  context: CalendarContext<E>;
+  /** First day shown, and the day after the last. */
+  start: Date;
+  end: Date;
+}
+
+export function MonthView<E extends CalendarEvent>({ context, start, end }: MonthViewProps<E>) {
+  const { spans, date: selected, today, formats, weekStartsOn, visibleRows, selectDate, onDateClick } = context;
+  const grid = React.useRef<HTMLTableElement>(null);
+  // Arrow keys move focus without selecting. A new selection takes focus back.
+  const [focus, setFocus] = React.useState({ day: selected, selected: +selected });
+  const activeDay = focus.selected === +selected ? focus.day : selected;
+  const focusOn = useFocusAfterChange(grid, '[data-calendar-day][tabindex="0"]', +activeDay);
+  const weeks: Date[] = [];
+  for (let week = start; +week < +end; week = day(week, 7)) weeks.push(week);
+
+  const inMonth = (date: Date) => date.getMonth() === selected.getMonth();
+
+  function onDayKey(event: React.KeyboardEvent, date: Date) {
+    const weekdayIndex = (date.getDay() - weekStartsOn + 7) % 7;
+    let next: Date;
+    switch (event.key) {
+      case "ArrowLeft": next = day(date, -1); break;
+      case "ArrowRight": next = day(date, 1); break;
+      case "ArrowUp": next = day(date, -7); break;
+      case "ArrowDown": next = day(date, 7); break;
+      case "Home": next = day(date, -weekdayIndex); break;
+      case "End": next = day(date, 6 - weekdayIndex); break;
+      case "PageUp": next = changeMonth(date, event.shiftKey ? -12 : -1); break;
+      case "PageDown": next = changeMonth(date, event.shiftKey ? 12 : 1); break;
+      default: return;
+    }
+    event.preventDefault();
+    focusOn(+next);
+    if (inMonth(next) && next.getFullYear() === selected.getFullYear()) setFocus({ day: next, selected: +selected });
+    else selectDate(next);
+  }
+
+  function onDayClick(event: React.MouseEvent<HTMLElement>, date: Date) {
+    const target = event.target as Element;
+    // React also bubbles clicks from popovers portaled out of this cell.
+    if (!event.currentTarget.contains(target) || target.closest("[data-calendar-item]")) return;
+    // Selecting a day outside the month moves its button to another cell.
+    focusOn(+date);
+    if (inMonth(date)) setFocus({ day: date, selected: +selected });
+    selectDate(date);
+    onDateClick?.(date, { allDay: true });
+  }
+
+  function renderDay(date: Date, column: number, segments: WeekSegment<E>[]) {
+    const hidden = segments.filter((segment) => segment.row >= visibleRows
+      && segment.column <= column && column < segment.column + segment.columns).length;
+    const rows = Math.min(visibleRows + 1, Math.max(4, ...segments.map(({ row }) => row + 1)));
+    const isToday = +date === +today;
+    const dayProps = {
+      "aria-current": isToday ? "date" as const : undefined,
+      className: cn(
+        "inline-flex h-6 min-w-6 items-center justify-center rounded-sato-control px-1 text-xs tabular-nums",
+        !inMonth(date) && "text-sato-ink-subtle",
+        isToday && "bg-sato-accent font-medium text-sato-accent-ink",
+      ),
+      children: formats.day.format(date),
+    };
+    return (
+      <td key={column} role="gridcell"
+        onClick={onDateClick && ((event) => onDayClick(event, date))}
+        className={cn("relative border-t border-sato-hairline p-0 align-top not-first:border-s", onDateClick && "cursor-pointer")}
+        style={{ height: `${dateHeight + rows * rowHeight}rem` }}>
+        <div className="flex justify-end p-1">
+          {onDateClick ? (
+            <button type="button" data-calendar-day="" {...dayProps} aria-label={formats.fullDate.format(date)} tabIndex={+activeDay === +date ? 0 : -1}
+              onKeyDown={(event) => onDayKey(event, date)}
+              className={cn(dayProps.className, "cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-sato-focus", !isToday && "hover:bg-sato-tint")} />
+          ) : <span {...dayProps} />}
+        </div>
+        {segments.map((segment) => segment.column === column && segment.row < visibleRows
+          && <EventChip key={segment.item.key} context={context} segment={segment} offset={dateHeight} />)}
+        {hidden > 0 && <MoreEvents context={context} date={date} count={hidden} offset={dateHeight} />}
+      </td>
+    );
+  }
+
+  return (
+    <div className="overflow-x-auto">
+      <table ref={grid} role="grid" aria-label={context.ariaLabel} aria-labelledby={context.labelledBy}
+        className="w-full min-w-[40rem] table-fixed border-separate border-spacing-0">
+        <thead><tr>
+          {weekdays.map((offset) => {
+            const date = day(start, offset);
+            return <th key={offset} scope="col" abbr={formats.longWeekday.format(date)}
+              className="border-t border-sato-hairline px-2 py-1.5 text-end text-xs font-normal text-sato-ink-subtle">{formats.shortWeekday.format(date)}</th>;
+          })}
+        </tr></thead>
+        <tbody>
+          {weeks.map((week, index) => {
+            const segments = layoutDays(spans, week);
+            return <tr key={index}>{weekdays.map((column) => renderDay(day(week, column), column, segments))}</tr>;
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}

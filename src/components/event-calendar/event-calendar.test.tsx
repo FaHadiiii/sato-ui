@@ -5,10 +5,15 @@ import { afterEach, expect, it, vi } from "vitest";
 import { EventCalendar } from "./index";
 
 const at = (date: number, hour = 0, minute = 0) => new Date(2026, 5, date, hour, minute);
-const june = { locale: "en-US", defaultMonth: at(1) };
+const june = { locale: "en-US", defaultDate: at(1) };
 const standup = { id: "standup", title: "Standup", start: at(10, 9), end: at(10, 9, 30), room: "Blue" };
 
 afterEach(() => vi.restoreAllMocks());
+
+async function chooseView(name: string) {
+  await userEvent.click(screen.getByRole("combobox", { name: "Calendar view" }));
+  await userEvent.click(await screen.findByRole("option", { name }));
+}
 
 it("shows the month's events and names them fully", async () => {
   const onEventClick = vi.fn();
@@ -41,27 +46,27 @@ it("renders repeated events that share an id", () => {
 
 it("moves between months and returns to today", async () => {
   const user = userEvent.setup();
-  const onMonthChange = vi.fn();
-  render(<EventCalendar {...june} events={[]} onMonthChange={onMonthChange} />);
-  await user.click(screen.getByRole("button", { name: "Next month" }));
-  expect(onMonthChange).toHaveBeenLastCalledWith(new Date(2026, 6, 1));
+  const onDateChange = vi.fn();
+  render(<EventCalendar {...june} events={[]} onDateChange={onDateChange} />);
+  await user.click(screen.getByRole("button", { name: "Next" }));
+  expect(onDateChange).toHaveBeenLastCalledWith(new Date(2026, 6, 1));
   expect(screen.getByRole("heading", { name: "July 2026" })).toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: "Previous month" }));
-  expect(onMonthChange).toHaveBeenLastCalledWith(at(1));
-  await user.click(screen.getByRole("button", { name: "Previous month" }));
+  await user.click(screen.getByRole("button", { name: "Previous" }));
+  expect(onDateChange).toHaveBeenLastCalledWith(at(1));
+  await user.click(screen.getByRole("button", { name: "Previous" }));
   await user.click(screen.getByRole("button", { name: "Today" }));
   const now = new Date();
-  expect(onMonthChange).toHaveBeenLastCalledWith(new Date(now.getFullYear(), now.getMonth(), 1));
+  expect(onDateChange).toHaveBeenLastCalledWith(new Date(now.getFullYear(), now.getMonth(), now.getDate()));
 });
 
 it("keeps a controlled month until its prop changes", async () => {
-  const onMonthChange = vi.fn();
-  const props = { locale: "en-US", events: [], onMonthChange };
-  const { rerender } = render(<EventCalendar {...props} month={at(20)} />);
-  await userEvent.click(screen.getByRole("button", { name: "Next month" }));
-  expect(onMonthChange).toHaveBeenCalledExactlyOnceWith(new Date(2026, 6, 1));
+  const onDateChange = vi.fn();
+  const props = { locale: "en-US", events: [], onDateChange };
+  const { rerender } = render(<EventCalendar {...props} date={at(1)} />);
+  await userEvent.click(screen.getByRole("button", { name: "Next" }));
+  expect(onDateChange).toHaveBeenCalledExactlyOnceWith(new Date(2026, 6, 1));
   expect(screen.getByRole("heading", { name: "June 2026" })).toBeInTheDocument();
-  rerender(<EventCalendar {...props} month={new Date(2026, 6, 1)} />);
+  rerender(<EventCalendar {...props} date={new Date(2026, 6, 1)} />);
   expect(screen.getByRole("heading", { name: "July 2026" })).toBeInTheDocument();
 });
 
@@ -92,9 +97,9 @@ it("reports a clicked day once", async () => {
   render(<EventCalendar {...june} events={[]} onDateClick={onDateClick} />);
   const button = screen.getByRole("button", { name: "Wednesday, June 10, 2026" });
   await user.click(button);
-  expect(onDateClick.mock.calls).toEqual([[at(10)]]);
+  expect(onDateClick.mock.calls).toEqual([[at(10), { allDay: true }]]);
   await user.click(button.closest("td")!);
-  expect(onDateClick.mock.calls).toEqual([[at(10)], [at(10)]]);
+  expect(onDateClick.mock.calls).toEqual([[at(10), { allDay: true }], [at(10), { allDay: true }]]);
 });
 
 it("does not report a day when an event is clicked", async () => {
@@ -131,16 +136,16 @@ it("moves between days with the keyboard", async () => {
     expect(screen.getByRole("grid").querySelectorAll('button[tabindex="0"]')).toHaveLength(1);
   }
   await user.keyboard("{Enter}");
-  expect(onDateClick.mock.calls).toEqual([[new Date(2025, 6, 20)]]);
+  expect(onDateClick.mock.calls).toEqual([[new Date(2025, 6, 20), { allDay: true }]]);
 });
 
 it("keeps focus when crossing into another month", async () => {
   const user = userEvent.setup();
-  const onMonthChange = vi.fn();
-  render(<EventCalendar {...june} events={[]} onDateClick={() => {}} onMonthChange={onMonthChange} />);
+  const onDateChange = vi.fn();
+  render(<EventCalendar locale="en-US" defaultDate={at(30)} events={[]} onDateClick={() => {}} onDateChange={onDateChange} />);
   await user.click(screen.getByRole("button", { name: "Tuesday, June 30, 2026" }));
   await user.keyboard("{ArrowRight}");
-  expect(onMonthChange).toHaveBeenCalledExactlyOnceWith(new Date(2026, 6, 1));
+  expect(onDateChange).toHaveBeenCalledExactlyOnceWith(new Date(2026, 6, 1));
   expect(screen.getByRole("button", { name: "Wednesday, July 1, 2026" })).toHaveFocus();
 });
 
@@ -186,19 +191,128 @@ it.each([[0, 1], [NaN, 3], [Infinity, 5]])("turns a limit of %s into %s visible 
 });
 
 it("switches views", async () => {
-  const user = userEvent.setup();
   const onViewChange = vi.fn();
   const { unmount } = render(<EventCalendar {...june} events={[]} onViewChange={onViewChange} />);
-  await user.click(screen.getByRole("button", { name: "List" }));
+  await chooseView("List");
   expect(onViewChange).toHaveBeenCalledExactlyOnceWith("list");
   expect(screen.queryByRole("grid")).not.toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "List" })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByRole("combobox", { name: "Calendar view" })).toHaveTextContent("List");
   unmount();
 
   render(<EventCalendar {...june} events={[]} view="month" onViewChange={onViewChange} />);
-  await user.click(screen.getByRole("button", { name: "List" }));
+  await chooseView("List");
   expect(onViewChange).toHaveBeenCalledTimes(2);
   expect(screen.getByRole("grid")).toBeInTheDocument();
+});
+
+it.each([
+  ["month", new Date(2026, 6, 10)],
+  ["list", new Date(2026, 6, 10)],
+  ["week", at(17)],
+  ["day", at(11)],
+] as const)("moves by the visible unit in %s view", async (view, next) => {
+  const user = userEvent.setup();
+  const onDateChange = vi.fn();
+  const onViewChange = vi.fn();
+  render(<EventCalendar locale="en-US" events={[]} defaultDate={at(10, 15)} defaultView={view}
+    onDateChange={onDateChange} onViewChange={onViewChange} />);
+  await user.click(screen.getByRole("button", { name: "Next" }));
+  expect(onDateChange).toHaveBeenLastCalledWith(next);
+  await user.click(screen.getByRole("button", { name: "Previous" }));
+  expect(onDateChange).toHaveBeenLastCalledWith(at(10));
+  await user.click(screen.getByRole("button", { name: "Today" }));
+  const now = new Date();
+  expect(onDateChange).toHaveBeenLastCalledWith(new Date(now.getFullYear(), now.getMonth(), now.getDate()));
+  expect(onViewChange).not.toHaveBeenCalled();
+});
+
+it("uses the last day of a shorter month", async () => {
+  const onDateChange = vi.fn();
+  render(<EventCalendar events={[]} defaultDate={new Date(2026, 0, 31)} onDateChange={onDateChange} />);
+  await userEvent.click(screen.getByRole("button", { name: "Next" }));
+  expect(onDateChange).toHaveBeenCalledExactlyOnceWith(new Date(2026, 1, 28));
+});
+
+it.each([
+  ["month", at(10), /^June 2026$/, /Jun 1\D+30, 2026/],
+  ["list", at(10), /^June 2026$/, /Jun 1\D+30, 2026/],
+  ["week", at(30), /June.*July 2026/, /Jun 28\D+Jul 4, 2026/],
+  ["day", at(10), /^June 10, 2026$/, /^Wednesday$/],
+] as const)("titles the %s view", (view, date, title, detail) => {
+  render(<EventCalendar locale="en-US" events={[]} defaultDate={date} defaultView={view} />);
+  const heading = screen.getByRole("heading", { level: 2 });
+  expect(heading).toHaveTextContent(title);
+  expect(heading.nextElementSibling).toHaveTextContent(detail);
+});
+
+it("announces moves within a month", async () => {
+  const { container } = render(<EventCalendar {...june} events={[]} defaultView="day" />);
+  const status = container.querySelectorAll('[aria-live="polite"]');
+  expect(status).toHaveLength(1);
+  expect(status[0]).toHaveTextContent("June 1, 2026Monday");
+  await userEvent.click(screen.getByRole("button", { name: "Next" }));
+  expect(status[0]).toHaveTextContent("June 2, 2026Tuesday");
+});
+
+it("reports the visible range", () => {
+  const onRangeChange = vi.fn();
+  const props = { locale: "en-US", events: [], date: at(10), onRangeChange };
+  const { rerender } = render(<EventCalendar {...props} view="month" />);
+  rerender(<EventCalendar {...props} view="month" />);
+  rerender(<EventCalendar {...props} view="week" />);
+  rerender(<EventCalendar {...props} view="day" />);
+  rerender(<EventCalendar {...props} view="list" />);
+  expect(onRangeChange.mock.calls).toEqual([
+    [{ start: new Date(2026, 4, 31), end: new Date(2026, 6, 5) }],
+    [{ start: at(7), end: at(14) }],
+    [{ start: at(10), end: at(11) }],
+    [{ start: at(1), end: new Date(2026, 6, 1) }],
+  ]);
+});
+
+it("does not loop when the range handler sets state", () => {
+  const onRangeChange = vi.fn();
+  function App() {
+    const [range, setRange] = React.useState<{ start: Date }>();
+    return <>
+      <output>{range?.start.getDate()}</output>
+      <EventCalendar {...june} events={[]} onRangeChange={(next) => { onRangeChange(); setRange({ ...next }); }} />
+    </>;
+  }
+  render(<App />);
+  expect(screen.getByText("31", { selector: "output" })).toBeInTheDocument();
+  expect(onRangeChange).toHaveBeenCalledOnce();
+});
+
+it("limits the offered views", async () => {
+  const { rerender } = render(<EventCalendar {...june} events={[]} views={["month", "week"]} />);
+  await userEvent.click(screen.getByRole("combobox", { name: "Calendar view" }));
+  expect((await screen.findAllByRole("option")).map((option) => option.textContent)).toEqual(["Month", "Week"]);
+  rerender(<EventCalendar {...june} events={[]} views={["month"]} />);
+  expect(screen.queryByRole("combobox", { name: "Calendar view" })).not.toBeInTheDocument();
+});
+
+it("still shows a view when the offered ones do not fit", () => {
+  const { rerender } = render(<EventCalendar {...june} events={[]} views={[]} />);
+  expect(screen.getByRole("grid")).toBeInTheDocument();
+  rerender(<EventCalendar {...june} key="list" events={[]} defaultView="list" views={["month", "week"]} />);
+  expect(screen.getByRole("grid")).toBeInTheDocument();
+});
+
+it("shows today on the tile", () => {
+  const { container } = render(<EventCalendar {...june} events={[]} />);
+  expect(container.querySelector("[data-calendar-today]")).toHaveAttribute("aria-hidden", "true");
+  const now = new Date();
+  expect(container.querySelector("[data-calendar-today]"))
+    .toHaveTextContent(new Intl.DateTimeFormat("en-US", { month: "short" }).format(now) + now.getDate());
+});
+
+it("keeps focus when the next month has fewer weeks", async () => {
+  const user = userEvent.setup();
+  render(<EventCalendar locale="en-US" events={[]} defaultDate={new Date(2026, 7, 31)} onDateClick={() => {}} />);
+  await user.click(screen.getByRole("button", { name: "Monday, August 31, 2026" }));
+  await user.keyboard("{PageDown}");
+  expect(screen.getByRole("button", { name: "Wednesday, September 30, 2026" })).toHaveFocus();
 });
 
 it("groups listed events by day within the month", () => {
@@ -290,12 +404,12 @@ it("keeps its layers below the app's own", () => {
 it("waits for a controlled month before moving focus", async () => {
   const user = userEvent.setup();
   const props = { locale: "en-US", events: [], onDateClick: () => {} };
-  const { rerender } = render(<EventCalendar {...props} month={at(1)} />);
+  const { rerender } = render(<EventCalendar {...props} date={at(1)} />);
   const start = screen.getByRole("button", { name: "Tuesday, June 30, 2026" });
   await user.click(start);
   await user.keyboard("{ArrowRight}");
   expect(start).toHaveFocus();
-  rerender(<EventCalendar {...props} month={new Date(2026, 6, 1)} />);
+  rerender(<EventCalendar {...props} date={new Date(2026, 6, 1)} />);
   expect(screen.getByRole("button", { name: "Wednesday, July 1, 2026" })).toHaveFocus();
 });
 

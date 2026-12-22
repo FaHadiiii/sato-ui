@@ -518,7 +518,7 @@ formatValue: Override formatting for exact values. Axis tick labels use compact 
 emptyMessage: Text shown when there is no usable data.
 className: Width and layout overrides for the chart container.`),
       doc("Event Calendar", "EventCalendar", "Show events by month or as a list. Use Date Picker when people need to choose dates.",
-        `<EventCalendar defaultMonth={new Date(2026, 5, 1)} onEventClick={(event) => console.log(event.title)} events={[
+        `<EventCalendar defaultDate={new Date(2026, 5, 1)} onEventClick={(event) => console.log(event.title)} events={[
   { id: "standup", title: "Standup", start: new Date(2026, 5, 10, 9), end: new Date(2026, 5, 10, 9, 30), tone: "info" },
   { id: "offsite", title: "Offsite", start: new Date(2026, 5, 17), end: new Date(2026, 5, 19), allDay: true, tone: "purple" },
 ]} />`,

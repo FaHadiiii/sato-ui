@@ -942,11 +942,11 @@ function ArchiveAction() {
     example("Open events and days", "Respond to a selected event or day. When a day has more events than fit, the rest open in a popover.",
       eventCalendarSource.trimEnd(), <EventCalendarExample />),
     example("List view", "Start with the list when space is tight or when people read events in order.",
-      `<EventCalendar defaultView="list" defaultMonth={new Date(2026, 5, 1)} events={[
+      `<EventCalendar defaultView="list" defaultDate={new Date(2026, 5, 1)} events={[
   { id: "review", title: "Design review", start: new Date(2026, 5, 10, 11), end: new Date(2026, 5, 10, 12), tone: "teal" },
   { id: "offsite", title: "Team offsite", start: new Date(2026, 5, 17), end: new Date(2026, 5, 19), allDay: true, tone: "purple" },
 ]} />`,
-      <EventCalendar className="w-full" defaultView="list" defaultMonth={new Date(2026, 5, 1)} events={[
+      <EventCalendar className="w-full" defaultView="list" defaultDate={new Date(2026, 5, 1)} events={[
         { id: "review", title: "Design review", start: new Date(2026, 5, 10, 11), end: new Date(2026, 5, 10, 12), tone: "teal" },
         { id: "offsite", title: "Team offsite", start: new Date(2026, 5, 17), end: new Date(2026, 5, 19), allDay: true, tone: "purple" },
       ]} />),
