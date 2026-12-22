@@ -183,6 +183,7 @@ min / max / isDateDisabled / disabled: Date bounds and availability. The month c
 minSelected / maxSelected: Number of dates allowed in multiple mode.
 minNights / maxNights / excludeDisabled: Range length in nights and whether a range may cross an unavailable date.
 footer: Guidance, selection counts, or custom preset actions.
+dayMarker: Mark a day with small decorative content, such as a dot, and a label read after the date. Return undefined for unmarked days.
 locale / weekStartsOn / labels: Localize calendar dates, weekday order, and navigation controls.`),
       doc("Slider", "Slider", "Select a value on a segmented track. An array renders multiple thumbs.", '<Slider label="Gain" min={0} max={100} defaultValue={45} showValue />',
         `min / max / step: Range and increment.
@@ -355,7 +356,8 @@ actions: Footer controls that stay visible while the body scrolls.
 closeLabel / initialFocus / finalFocus: Close button label and focus targets.
 disablePointerDismissal: Prevent dismissal from clicks outside the panel.`),
       doc("Popover", "Popover, Button", "Display a small interactive panel next to its trigger.", '<Popover title="Sharing" trigger={<Button>Share</Button>}>Team access</Popover>',
-        `trigger: Focusable element that anchors the panel.
+        `trigger: Focusable element that opens and anchors the panel. Optional when open is controlled.
+anchor / finalFocus: Place the panel beside another element, and choose where focus goes when it closes.
 title / description: Optional heading and description.
 open / defaultOpen / onOpenChange: Popover state.
 side / align / spacing: Placement and padding preset.`),
@@ -517,6 +519,30 @@ categoryLabel / valueLabel: Column labels for the value table and horizontal bar
 formatValue: Override formatting for exact values. Axis tick labels use compact numbers.
 emptyMessage: Text shown when there is no usable data.
 className: Width and layout overrides for the chart container.`),
+      doc("Event Calendar", "EventCalendar", "Show events by month, week, or day, or as a list, and let people add, edit, and delete them. Use Date Picker when people need to choose dates.",
+        `<EventCalendar defaultDate={new Date(2026, 5, 1)} onEventClick={(event) => console.log(event.title)} events={[
+  { id: "standup", title: "Standup", start: new Date(2026, 5, 10, 9), end: new Date(2026, 5, 10, 9, 30), tone: "info" },
+  { id: "offsite", title: "Offsite", start: new Date(2026, 5, 17), end: new Date(2026, 5, 19), allDay: true, tone: "purple" },
+]} />`,
+        `events: Items with id, title, and start, plus optional end, allDay, and tone. The end is exclusive, so an all-day event from June 17 to June 19 covers the 17th and 18th. Dates use the browser's time zone. Pass each occurrence of a repeating event separately.
+events.tone: neutral, info, success, warning, danger, teal, or purple. Color is decorative, so put essential meaning in the title.
+date / defaultDate / onDateChange: Control or initialize the selected day, which decides the month, week, or day shown. Defaults to today.
+view / defaultView / onViewChange: Control or initialize the view: month, week, day, or list. Defaults to month.
+views: Views offered in the dropdown, in order. With only one view, the dropdown is hidden.
+onRangeChange: Receives the visible start and end dates after mount and whenever they change, so you know which events to load. The end is exclusive, and the month view includes adjoining days shown in the grid.
+onEventSave: Turns on adding, editing, and duplicating. Receives the event to store and { action, previous }, where action is add, edit, duplicate, or restore. Apply the change to events; the calendar keeps no copy. Added and duplicated events get a new id. If events share an id, use previous to find the one being edited.
+onEventDelete: Turns on deleting. Remove the event from events. Undo is offered when onEventSave is also set, and calls it with action restore.
+onEventSave / onEventDelete promises: Return a promise to show progress. If it rejects, the form or details stay open with an error, so nothing typed is lost.
+eventDetails: Shows a card with an event's date and time when it is opened. Defaults to true with onEventSave or onEventDelete. Set false to use onEventClick alone.
+toastManager: Shows messages in your own Toast, using a manager from createToastManager. Without it, the calendar shows its own.
+onEventClick: Runs when an event is opened. Without it, eventDetails, onEventSave, or onEventDelete, events are plain text.
+onDateClick: Runs after a day or time is selected. Month days report midnight with allDay true. Week and day views add half-hour slots that report their start with allDay false. In a narrow month, the first press shows a day's events and pressing the selected day again calls this.
+renderEvent: Replace an event's visible content in every view. Do not return interactive elements.
+maxEventsPerDay: Event rows shown per day in the month and in the all-day row before the rest move into a popover. Defaults to 3.
+actions: Optional header content, such as a search field.
+daySidebar: Optional content below the date picker in day view, such as the selected event's details.
+shortcuts: Keys that work while focus is in the calendar. M, W, D, and L change the view. Set to false to turn them off.
+locale / weekStartsOn / labels: Localize dates, the first day of the week, and built-in text. Text for details, the form, and messages is in labels.editing.`),
       doc("Meter", "Meter", "Show a numeric measurement within a known range.", '<Meter label="Storage used" value={65} />',
         `label / value: Name and current measurement.
 min / max: Bounds.

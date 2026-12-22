@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { RiComputerLine, RiSmartphoneLine, RiTabletLine } from "@remixicon/react";
 import { Tabs } from "../src";
 
@@ -8,7 +8,15 @@ const platforms = [
   { value: "mobile", name: "Mobile", Icon: RiSmartphoneLine, width: 390, height: 844 },
 ];
 
-export function BlockPreviewFrame({ preview, title, onPreviewLocationChange }: { preview: string; title: string; onPreviewLocationChange?: (url: URL) => void }) {
+interface BlockPreviewFrameProps {
+  preview: string;
+  title: string;
+  onPreviewLocationChange?: (url: URL) => void;
+  /** Shown at full size for desktop, instead of a scaled frame. */
+  desktop?: ReactNode;
+}
+
+export function BlockPreviewFrame({ preview, title, onPreviewLocationChange, desktop }: BlockPreviewFrameProps) {
   const [platform, setPlatform] = useState("desktop");
   const [loadedPreview, setLoadedPreview] = useState<string>();
   const [viewportWidth, setViewportWidth] = useState(0);
@@ -17,6 +25,7 @@ export function BlockPreviewFrame({ preview, title, onPreviewLocationChange }: {
   const locationListener = useRef<AbortController>(null);
   const { name, width, height } = platforms.find(({ value }) => value === platform) ?? platforms[0];
   const scale = viewportWidth / width;
+  const framed = desktop == null || platform !== "desktop";
 
   function syncMode() {
     const root = frame.current?.contentDocument?.documentElement;
@@ -30,7 +39,7 @@ export function BlockPreviewFrame({ preview, title, onPreviewLocationChange }: {
     const observer = new ResizeObserver(([entry]) => setViewportWidth(entry.contentRect.width));
     observer.observe(element);
     return () => observer.disconnect();
-  }, []);
+  }, [framed]);
 
   useEffect(() => {
     const observer = new MutationObserver(syncMode);
@@ -55,7 +64,8 @@ export function BlockPreviewFrame({ preview, title, onPreviewLocationChange }: {
           }))}
         />
       </div>
-      <div className="rounded-[calc(var(--sato-radius-card)+2px)] border-2 border-dotted border-sato-line bg-sato-recessed p-2 sm:p-4">
+      {desktop != null && <div hidden={framed} className="rounded-sato-card border-2 border-dotted border-sato-line p-2 sm:p-5">{desktop}</div>}
+      {framed && <div className="rounded-[calc(var(--sato-radius-card)+2px)] border-2 border-dotted border-sato-line bg-sato-recessed p-2 sm:p-4">
         <div
           ref={viewport}
           className="relative mx-auto w-full overflow-hidden rounded-sato-card bg-sato-canvas ring-1 ring-sato-line"
@@ -85,7 +95,7 @@ export function BlockPreviewFrame({ preview, title, onPreviewLocationChange }: {
             style={{ width, height, transform: `scale(${scale})`, visibility: loadedPreview === preview ? "visible" : "hidden" }}
           />
         </div>
-      </div>
+      </div>}
     </section>
   );
 }

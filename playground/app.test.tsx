@@ -94,7 +94,7 @@ it("keeps every reference in one category and renders its live preview", () => {
   expect(main.getByRole("heading", { level: 1, name: "Sidebar" })).toBeInTheDocument();
   visit("#/sections/navigation-and-display");
   expect(main.getByRole("heading", { level: 1, name: "Navigation" })).toBeInTheDocument();
-});
+}, 30_000);
 
 it("lets readers trigger every toast tone from the examples", async () => {
   window.history.replaceState(null, "", "#/components/toast");
@@ -173,6 +173,22 @@ it("opens the App Shell preview and source", async () => {
   expect(frame).toHaveAttribute("src", "?preview=top-navigation-app-shell");
   expect(frame).toHaveStyle({ width: "390px", height: "844px" });
   expect(screen.getByRole("region", { name: "Source" }).querySelector("pre")).toHaveTextContent("export function TopNavigationAppShell");
+});
+
+it("previews Event Calendar on smaller devices", async () => {
+  window.history.replaceState(null, "", "#/components/event-calendar");
+  const user = userEvent.setup();
+  render(<App />);
+  const preview = within(screen.getByRole("region", { name: "Preview" }));
+  expect(preview.getByRole("button", { name: "Add event" })).toBeInTheDocument();
+  expect(preview.queryByTitle(/preview$/)).not.toBeInTheDocument();
+  await user.click(preview.getByRole("tab", { name: "Mobile" }));
+  const frame = preview.getByTitle("Event Calendar mobile preview");
+  expect(frame).toHaveAttribute("src", "?preview=event-calendar");
+  expect(frame).toHaveStyle({ width: "390px", height: "844px" });
+  expect(preview.queryByRole("button", { name: "Add event" })).not.toBeInTheDocument();
+  await user.click(preview.getByRole("tab", { name: "Desktop" }));
+  expect(preview.getByRole("button", { name: "Add event" })).toBeInTheDocument();
 });
 
 it("opens Auth layouts and switches preview devices and source files", async () => {

@@ -129,3 +129,11 @@ it("limits range length in nights and rejects ranges that cross a disabled date"
   await user.click(screen.getByRole("button", { name: "Friday, June 12, 2026" }));
   expect(onChange).toHaveBeenLastCalledWith({ from: new Date(2026, 5, 10), to: new Date(2026, 5, 12) });
 });
+
+it("marks days and names the mark", () => {
+  render(<DatePicker locale="en-US" defaultMonth={new Date(2026, 5, 1)}
+    dayMarker={(date) => (date.getDate() === 15 ? { content: <i data-testid="mark" />, label: "Payday" } : undefined)} />);
+  const marked = screen.getByRole("button", { name: "Monday, June 15, 2026, Payday" });
+  expect(marked.closest("td")).toContainElement(screen.getByTestId("mark"));
+  expect(screen.getByRole("button", { name: "Tuesday, June 16, 2026" })).toBeInTheDocument();
+});

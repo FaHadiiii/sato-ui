@@ -60,6 +60,7 @@ export * from "./components/autocomplete";
 export * from "./components/command-palette";
 export * from "./components/slider";
 export * from "./components/date-picker";
+export * from "./components/event-calendar";
 export * from "./components/sidebar";
 export * from "./components/navbar";
 export * from "./components/stepper";
