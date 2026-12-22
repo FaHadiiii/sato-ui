@@ -9,6 +9,7 @@ import { calendarFormats, type CalendarContext } from "./event-item";
 import { eventSpans, type CalendarEvent } from "./layout";
 import { ListView } from "./list-view";
 import { MonthView } from "./month-view";
+import { TimeGridView } from "./time-grid-view";
 
 export type EventCalendarView = "month" | "week" | "day" | "list";
 
@@ -83,6 +84,15 @@ function visibleRange(view: EventCalendarView, date: Date, weekStartsOn: number)
   return view === "list" ? { start, end } : { start: weekStart(start), end: day(weekStart(day(end, -1)), 7) };
 }
 
+function useNow() {
+  const [now, setNow] = React.useState(() => new Date());
+  React.useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 60_000);
+    return () => clearInterval(timer);
+  }, []);
+  return now;
+}
+
 function EventCalendarRoot<E extends CalendarEvent>(
   {
     events, date: controlledDate, defaultDate, onDateChange, view: controlledView, defaultView = "month", onViewChange,
@@ -95,7 +105,8 @@ function EventCalendarRoot<E extends CalendarEvent>(
     ...defaultLabels,
     ...Object.fromEntries(Object.entries(customLabels ?? {}).filter(([, label]) => label != null)),
   } as Required<EventCalendarLabels>;
-  const today = day(new Date());
+  const now = useNow();
+  const today = day(now);
   const [localDate, setLocalDate] = React.useState(() => day(defaultDate ?? today));
   const [localView, setLocalView] = React.useState(defaultView);
   const date = controlledDate ? day(controlledDate) : localDate;
@@ -135,7 +146,7 @@ function EventCalendarRoot<E extends CalendarEvent>(
     : formats.mediumDate.formatRange(monthStart(date), day(changeMonth(monthStart(date), 1), -1));
 
   const context: CalendarContext<E> = {
-    spans, date, today, view, views: offeredViews, labels, formats, weekStartsOn,
+    spans, date, now, today, view, views: offeredViews, labels, formats, weekStartsOn,
     visibleRows: Number.isNaN(maxEventsPerDay) ? 3 : Math.max(1, Math.trunc(maxEventsPerDay)),
     labelledBy: labelledBy ?? (ariaLabel ? undefined : titleId), ariaLabel,
     selectDate, showView, onEventClick, onDateClick, renderEvent,
@@ -174,6 +185,7 @@ function EventCalendarRoot<E extends CalendarEvent>(
         </div>
       </div>
       {view === "month" && <MonthView context={context} start={range.start} end={range.end} />}
+      {(view === "week" || view === "day") && <TimeGridView context={context} start={range.start} days={view === "week" ? 7 : 1} />}
       {view === "list" && <ListView context={context} />}
     </div>
   );

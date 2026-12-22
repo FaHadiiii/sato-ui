@@ -29,6 +29,7 @@ export interface CalendarContext<E extends CalendarEvent> {
   spans: readonly EventSpan<E>[];
   /** The selected day. */
   date: Date;
+  now: Date;
   today: Date;
   view: EventCalendarView;
   views: readonly EventCalendarView[];

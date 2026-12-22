@@ -1,5 +1,5 @@
 import * as React from "react";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { EventCalendar } from "./index";
@@ -8,7 +8,10 @@ const at = (date: number, hour = 0, minute = 0) => new Date(2026, 5, date, hour,
 const june = { locale: "en-US", defaultDate: at(1) };
 const standup = { id: "standup", title: "Standup", start: at(10, 9), end: at(10, 9, 30), room: "Blue" };
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+});
 
 async function chooseView(name: string) {
   await userEvent.click(screen.getByRole("combobox", { name: "Calendar view" }));
@@ -480,4 +483,114 @@ it("highlights events on hover only when they can be clicked", () => {
   expect(chip()).not.toHaveClass("hover:border-current/50");
   rerender(<EventCalendar {...props} onEventClick={() => {}} />);
   expect(chip()).toHaveClass("hover:border-current/50");
+});
+
+const week = { locale: "en-US", defaultDate: at(10), defaultView: "week" } as const;
+const dayGroups = () => screen.getAllByRole("group", { name: /^\w+day, / }).map((group) => group.getAttribute("aria-label"));
+const block = (title: string) => screen.getByText(title).closest<HTMLElement>("[data-calendar-item]")!;
+const fakeNow = (now: Date) => vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"], now });
+
+it("shows a week from its first day", () => {
+  const { rerender } = render(<EventCalendar {...week} events={[]} />);
+  expect(dayGroups()).toHaveLength(7);
+  expect(dayGroups()[0]).toBe("Sunday, June 7, 2026");
+  expect(dayGroups()[6]).toBe("Saturday, June 13, 2026");
+  rerender(<EventCalendar {...week} events={[]} weekStartsOn={1} />);
+  expect(dayGroups()[0]).toBe("Monday, June 8, 2026");
+  expect(dayGroups()[6]).toBe("Sunday, June 14, 2026");
+});
+
+it("shows one day", () => {
+  render(<EventCalendar {...week} defaultView="day" events={[]} />);
+  expect(dayGroups()).toEqual(["Wednesday, June 10, 2026"]);
+});
+
+it("sizes and places a timed event", () => {
+  render(<EventCalendar {...week} events={[{ ...standup, end: at(10, 10, 30) }]} />);
+  expect(within(screen.getByRole("group", { name: "Wednesday, June 10, 2026" })).getByText("Standup")).toBeInTheDocument();
+  expect(block("Standup").style).toMatchObject({ top: "36rem", height: "6rem" });
+});
+
+it("puts overlapping events side by side", () => {
+  render(<EventCalendar {...week} events={[
+    { id: "a", title: "First", start: at(10, 9), end: at(10, 11) },
+    { id: "b", title: "Second", start: at(10, 10), end: at(10, 12) },
+  ]} />);
+  expect(block("First").style).toMatchObject({ width: "50%", insetInlineStart: "0%" });
+  expect(block("Second").style).toMatchObject({ width: "50%", insetInlineStart: "50%" });
+});
+
+it("puts long events in the all-day row", () => {
+  const { rerender } = render(<EventCalendar {...week} events={[
+    standup,
+    { id: "holiday", title: "Holiday", start: at(10), allDay: true },
+    { id: "deploy", title: "Deploy", start: at(10, 9), end: at(11, 9) },
+  ]} />);
+  const allDay = within(screen.getByRole("group", { name: "All day" }));
+  expect(allDay.getByText("Holiday")).toBeInTheDocument();
+  expect(allDay.getByText("Deploy")).toBeInTheDocument();
+  expect(allDay.queryByText("Standup")).not.toBeInTheDocument();
+  rerender(<EventCalendar {...week} events={[standup]} />);
+  expect(screen.queryByRole("group", { name: "All day" })).not.toBeInTheDocument();
+});
+
+it("collects extra all-day events", async () => {
+  render(<EventCalendar {...week} maxEventsPerDay={1} events={[
+    standup,
+    { id: "a", title: "Holiday", start: at(10), allDay: true },
+    { id: "b", title: "Birthday", start: at(10), allDay: true },
+  ]} />);
+  await userEvent.click(screen.getByRole("button", { name: "+1 more, Wednesday, June 10, 2026" }));
+  const dialog = await screen.findByRole("dialog");
+  expect(within(dialog).getAllByRole("listitem").map((item) => item.querySelector(".truncate")?.textContent)).toEqual(["Holiday", "Birthday"]);
+});
+
+it("opens a day from its week heading", async () => {
+  const onDateChange = vi.fn();
+  const onViewChange = vi.fn();
+  const { unmount } = render(<EventCalendar {...week} events={[]} onDateChange={onDateChange} onViewChange={onViewChange} />);
+  await userEvent.click(screen.getByRole("button", { name: "Thursday, June 11, 2026" }));
+  expect(onDateChange).toHaveBeenCalledExactlyOnceWith(at(11));
+  expect(onViewChange).toHaveBeenCalledExactlyOnceWith("day");
+  expect(dayGroups()).toEqual(["Thursday, June 11, 2026"]);
+  unmount();
+  render(<EventCalendar {...week} events={[]} views={["week"]} />);
+  expect(screen.queryByRole("button", { name: "Thursday, June 11, 2026" })).not.toBeInTheDocument();
+});
+
+it("follows the current time", () => {
+  fakeNow(at(10, 9, 30));
+  const { container, unmount } = render(<EventCalendar {...week} events={[]} />);
+  const line = () => container.querySelector<HTMLElement>("[data-calendar-now]")!;
+  expect(line().style.top).toBe("38rem");
+  act(() => { vi.advanceTimersByTime(30 * 60_000); });
+  expect(line().style.top).toBe("40rem");
+  expect(container.querySelector('[aria-current="date"]')).toHaveAttribute("aria-label", "Wednesday, June 10, 2026");
+  act(() => { vi.advanceTimersByTime(14 * 60 * 60_000); });
+  expect(container.querySelectorAll('[aria-current="date"]')).toHaveLength(1);
+  expect(container.querySelector('[aria-current="date"]')).toHaveAttribute("aria-label", "Thursday, June 11, 2026");
+  unmount();
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it("starts near the current time", () => {
+  fakeNow(at(10, 9, 30));
+  const props = { locale: "en-US", events: [] };
+  const { container, rerender } = render(<EventCalendar {...props} date={at(10)} view="week" />);
+  const scroller = () => container.querySelector<HTMLElement>("[data-calendar-scroll]")!;
+  expect(scroller().scrollTop).toBe(8.5 * 4 * 16);
+  scroller().scrollTop = 100;
+  rerender(<EventCalendar {...props} date={at(17)} view="week" />);
+  expect(scroller().scrollTop).toBe(100);
+  rerender(<EventCalendar {...props} date={at(17)} view="day" />);
+  expect(scroller().scrollTop).toBe(7 * 4 * 16);
+});
+
+it("reports an event clicked in the time grid", async () => {
+  const onEventClick = vi.fn();
+  const onDateClick = vi.fn();
+  render(<EventCalendar {...week} events={[standup]} onEventClick={onEventClick} onDateClick={onDateClick} />);
+  await userEvent.click(screen.getByRole("button", { name: /^Standup, .*June 10, 2026/ }));
+  expect(onEventClick).toHaveBeenCalledExactlyOnceWith(standup);
+  expect(onDateClick).not.toHaveBeenCalled();
 });

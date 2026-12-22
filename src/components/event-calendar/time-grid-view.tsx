@@ -1,0 +1,148 @@
+import * as React from "react";
+import { cn } from "../../lib/cn";
+import { day } from "../../lib/date";
+import { CalendarItem, chipTones, compactTime, EventChip, eventName, MoreEvents, rowHeight, type CalendarContext } from "./event-item";
+import { fillsDays, layoutDays, layoutTimes, type CalendarEvent, type TimedBlock } from "./layout";
+
+const hourHeight = 4;
+const minMinutes = 30;
+const allDayInset = 0.125;
+const gutterClassName = "sticky start-0 w-14 shrink-0 bg-sato-base";
+const slots = Array.from({ length: 48 }, (_, index) => index);
+
+const toRem = (minutes: number) => `${(minutes / 60) * hourHeight}rem`;
+
+interface TimeGridViewProps<E extends CalendarEvent> {
+  context: CalendarContext<E>;
+  start: Date;
+  days: 1 | 7;
+}
+
+export function TimeGridView<E extends CalendarEvent>({ context, start, days }: TimeGridViewProps<E>) {
+  const { spans, now, today, labels, formats, views, visibleRows, selectDate, showView, onEventClick, onDateClick, renderEvent, view } = context;
+  const scroller = React.useRef<HTMLDivElement>(null);
+  const dates = Array.from({ length: days }, (_, index) => day(start, index));
+  const allDaySpans = spans.filter(fillsDays);
+  const segments = layoutDays(allDaySpans, start, days);
+  const allDayRows = Math.min(visibleRows + 1, Math.max(0, ...segments.map(({ row }) => row + 1)));
+
+  React.useLayoutEffect(() => {
+    if (!scroller.current) return;
+    const showsToday = dates.some((date) => +date === +today);
+    const hour = showsToday ? Math.max(0, now.getHours() + now.getMinutes() / 60 - 1) : 7;
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    scroller.current.scrollTop = hour * hourHeight * rem;
+    // Moving to another week or day keeps the reader's place.
+  }, [days]);
+
+  function renderHeading(date: Date) {
+    const isToday = +date === +today;
+    const name = formats.fullDate.format(date);
+    const content = <>
+      {formats.shortWeekday.format(date)}
+      <span className={cn(
+        "inline-flex h-5 min-w-5 items-center justify-center rounded-sato-sm px-1 font-medium tabular-nums text-sato-ink",
+        isToday && "bg-sato-accent text-sato-accent-ink",
+      )}>{formats.day.format(date)}</span>
+    </>;
+    const className = "flex min-w-0 flex-1 items-center justify-center gap-1 border-s border-sato-hairline py-1.5 text-xs text-sato-ink-subtle";
+    return views.includes("day") ? (
+      <button key={+date} type="button" aria-label={name} aria-current={isToday ? "date" : undefined}
+        onClick={() => { selectDate(date); showView("day"); }}
+        className={cn(className, "cursor-pointer outline-none hover:bg-sato-tint focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sato-focus")}>{content}</button>
+    ) : <div key={+date} aria-current={isToday ? "date" : undefined} aria-label={name} className={className}>{content}</div>;
+  }
+
+  function renderBlock({ item, start: from, end: to, column, columns }: TimedBlock<E>, date: Date) {
+    const { event } = item;
+    const startsToday = +item.first === +date;
+    const when = startsToday || !item.end ? compactTime(event.start, formats) : `– ${compactTime(item.end, formats)}`;
+    return (
+      <CalendarItem key={item.key} name={eventName(item, formats)} onClick={onEventClick && (() => onEventClick(event))}
+        className="pointer-events-auto absolute rounded-sato-control p-px text-xs"
+        style={{
+          top: toRem(from),
+          height: toRem(to - from),
+          insetInlineStart: `${(column / columns) * 100}%`,
+          width: `${100 / columns}%`,
+        }}>
+        <span className="size-full overflow-hidden rounded-[inherit] bg-sato-base">
+          <span className={cn(
+            "flex size-full min-w-0 rounded-[inherit] border px-1.5 py-1",
+            to - from < 45 ? "items-center gap-1" : "flex-col",
+            chipTones[event.tone ?? "neutral"],
+            onEventClick && "hover:border-current/50",
+          )}>
+            {renderEvent ? renderEvent(event, { view }) : <>
+              <span dir="auto" className="truncate font-medium">{event.title}</span>
+              <span dir="auto" className="shrink-0 tabular-nums">{when}</span>
+            </>}
+          </span>
+        </span>
+      </CalendarItem>
+    );
+  }
+
+  return (
+    <div ref={scroller} data-calendar-scroll="" role="group" aria-label={context.ariaLabel} aria-labelledby={context.labelledBy}
+      tabIndex={onDateClick || onEventClick ? undefined : 0}
+      className="relative h-[40rem] overflow-auto border-t border-sato-hairline outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sato-focus">
+      {(days > 1 || allDayRows > 0) && (
+        <div className="sticky top-0 z-30 border-b border-sato-line bg-sato-base">
+          {days > 1 && <div className="flex">
+            <div className={cn(gutterClassName, "z-20")} />
+            {dates.map(renderHeading)}
+          </div>}
+          {allDayRows > 0 && (
+            <div role="group" aria-label={labels.allDay} className={cn("flex", days > 1 && "border-t border-sato-hairline")}>
+              <div aria-hidden="true" className={cn(gutterClassName, "z-20 truncate py-1 pe-2 text-end text-[0.625rem]/4 text-sato-ink-subtle")}>{labels.allDay}</div>
+              {dates.map((date, column) => {
+                const hidden = segments.filter((segment) => segment.row >= visibleRows
+                  && segment.column <= column && column < segment.column + segment.columns).length;
+                return (
+                  <div key={+date} className="relative min-w-0 flex-1 border-s border-sato-hairline"
+                    style={{ height: `${allDayRows * rowHeight + allDayInset}rem` }}>
+                    {segments.map((segment) => segment.column === column && segment.row < visibleRows
+                      && <EventChip key={segment.item.key} context={context} segment={segment} offset={allDayInset} />)}
+                    {hidden > 0 && <MoreEvents context={context} date={date} count={hidden} spans={allDaySpans} offset={allDayInset} />}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+      <div className="flex">
+        <div aria-hidden="true" className={cn(gutterClassName, "z-20")}>
+          {slots.filter((slot) => slot % 2 === 0).map((slot) => (
+            <div key={slot} className="pe-2 text-end text-[0.625rem]/4 tabular-nums text-sato-ink-subtle" style={{ height: `${hourHeight}rem` }}>
+              {slot > 0 && <span className="relative -top-2">{compactTime(new Date(2026, 0, 1, slot / 2), formats)}</span>}
+            </div>
+          ))}
+        </div>
+        {dates.map((date) => {
+          const isToday = +date === +today;
+          return (
+            <div key={+date} role="group" aria-label={formats.fullDate.format(date)} aria-current={isToday && days === 1 ? "date" : undefined}
+              className="relative min-w-0 flex-1 border-s border-sato-hairline">
+              {slots.map((slot) => (
+                <div key={slot} style={{ height: `${hourHeight / 2}rem` }}
+                  className={cn("border-sato-hairline", slot > 0 && "border-t", slot % 2 === 1 && "border-dashed")} />
+              ))}
+              {/* Leaves a strip beside events where the time below can still be clicked. */}
+              <div className="pointer-events-none absolute inset-y-0 start-0 end-2">
+                {layoutTimes(spans, date, minMinutes).map((block) => renderBlock(block, date))}
+              </div>
+              {isToday && (
+                <div data-calendar-now="" aria-hidden="true" className="pointer-events-none absolute inset-x-0 z-10 h-px bg-sato-danger"
+                  style={{ top: toRem(now.getHours() * 60 + now.getMinutes()) }}>
+                  <span className="absolute -start-1 -top-1 size-2 rounded-full bg-sato-danger" />
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
