@@ -6,7 +6,7 @@ import { changeMonth, day, monthStart } from "../../lib/date";
 import { FieldContext } from "../../lib/field-context";
 import { Button } from "../button";
 import type { DatePickerProps } from "../date-picker";
-import { Kbd, KbdGroup } from "../kbd";
+import { Kbd } from "../kbd";
 import { Select } from "../select";
 import { DaySidebar } from "./day-sidebar";
 import { eventRef, newDraft, newEventId, proposedStart, type EventDraft } from "./editing";
@@ -80,7 +80,7 @@ export interface EventCalendarProps<E extends CalendarEvent = CalendarEvent>
   maxEventsPerDay?: number;
   locale?: string;
   weekStartsOn?: 0 | 1 | 2 | 3 | 4 | 5 | 6;
-  /** Turns on single-key shortcuts while focus is in the calendar: M, W, D, and L for views. All but W also work with Command or Ctrl. Defaults to true. */
+  /** Turns on single-key shortcuts while focus is in the calendar: M, W, D, and L for views. Defaults to true. */
   shortcuts?: boolean;
   actions?: React.ReactNode;
   /** Shown below the date picker in day view. */
@@ -113,8 +113,6 @@ function withDefaults<T extends object>(defaults: Required<T>, custom: T | undef
 
 const allViews: readonly EventCalendarView[] = ["month", "week", "day", "list"];
 const viewKeys: Record<EventCalendarView, string> = { month: "M", week: "W", day: "D", list: "L" };
-/** Browsers close the tab with Command or Ctrl and W, and pages cannot prevent it. */
-const worksWithCommand = (view: EventCalendarView) => view !== "week";
 // The usual hover tint is too close to the card's shell.
 const quietClassName = "bg-transparent shadow-none hover:bg-sato-accent-tint";
 
@@ -125,13 +123,6 @@ function visibleRange(view: EventCalendarView, date: Date, weekStartsOn: number)
   const start = monthStart(date);
   const end = changeMonth(start, 1);
   return view === "list" ? { start, end } : { start: weekStart(start), end: day(weekStart(day(end, -1)), 7) };
-}
-
-/** The server cannot know the platform, so this settles after mounting. */
-function useCommandKey() {
-  const [key, setKey] = React.useState("Ctrl");
-  React.useEffect(() => { if (/Mac|iPhone|iPad/.test(navigator.platform)) setKey("⌘"); }, []);
-  return key;
 }
 
 function useNow() {
@@ -256,15 +247,13 @@ function EventCalendarRoot<E extends CalendarEvent>(
   function onShortcut(event: React.KeyboardEvent<HTMLDivElement>) {
     onKeyDown?.(event);
     const target = event.target as HTMLElement;
-    if (!shortcuts || event.defaultPrevented || event.repeat || event.altKey) return;
-    const command = event.metaKey || event.ctrlKey;
-    if (command && event.shiftKey) return;
+    if (!shortcuts || event.defaultPrevented || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
     // React also reports keys pressed in this calendar's popups, which are elsewhere in the page.
     if (!root.current?.contains(target)) return;
     if (target !== viewSelect.current && target.closest("input, textarea, select, [contenteditable], [role=combobox]")) return;
     const key = event.key.toUpperCase();
     const nextView = offeredViews.find((option) => viewKeys[option] === key);
-    if (!nextView || (command && !worksWithCommand(nextView))) return;
+    if (!nextView) return;
     event.preventDefault();
     showView(nextView);
     countShortcut((count) => count + 1);
@@ -275,12 +264,6 @@ function EventCalendarRoot<E extends CalendarEvent>(
     if (shortcutCount && document.activeElement === document.body) root.current?.focus({ preventScroll: true });
   }, [shortcutCount]);
 
-  const commandKey = useCommandKey();
-  const hint = (option: EventCalendarView) => shortcuts && !narrow && (
-    <KbdGroup aria-hidden="true" data-view-keys="">
-      {worksWithCommand(option) && <Kbd>{commandKey}</Kbd>}<Kbd>{viewKeys[option]}</Kbd>
-    </KbdGroup>
-  );
 
   const editingLabels = withDefaults(defaultEditingLabels, labels.editing);
 
@@ -318,10 +301,10 @@ function EventCalendarRoot<E extends CalendarEvent>(
             <FieldContext.Provider value={null}>
               {/* The keys belong in the menu, not on its button. */}
               <Select ref={viewSelect} aria-label={labels.view} value={view}
-                className={cn("h-7 w-auto text-xs [&_[data-view-keys]]:hidden [&_span]:w-auto", quietClassName)}
+                className={cn("h-7 w-auto text-xs [&_kbd]:hidden [&_span]:w-auto", quietClassName)}
                 options={offeredViews.map((option) => ({
                   value: option,
-                  label: <span className="flex w-32 items-center justify-between gap-2">{labels[option]}{hint(option)}</span>,
+                  label: <span className="flex w-24 items-center justify-between gap-2">{labels[option]}{shortcuts && !narrow && <Kbd aria-hidden="true">{viewKeys[option]}</Kbd>}</span>,
                 }))}
                 onValueChange={(next) => { if (next) showView(next as EventCalendarView); }} />
             </FieldContext.Provider>
