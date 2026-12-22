@@ -939,8 +939,17 @@ function ArchiveAction() {
       ]} />),
   ],
   "Event Calendar": [
-    example("Month, week, day, and list", "Switch views, open events, or select a day or time. Day view has room for your own content beside the schedule.",
+    example("Editable calendar", "Open an event to edit, duplicate, or delete it. Press a day or time to add one. Deleting offers Undo.",
       eventCalendarSource.trimEnd(), <EventCalendarExample />),
+    example("Read-only details", "Use eventDetails when people should see an event's details but not change it.",
+      `<EventCalendar eventDetails defaultDate={new Date(2026, 5, 10)} events={[
+  { id: "review", title: "Design review", start: new Date(2026, 5, 10, 11), end: new Date(2026, 5, 10, 12), tone: "teal" },
+  { id: "offsite", title: "Team offsite", start: new Date(2026, 5, 17), end: new Date(2026, 5, 19), allDay: true, tone: "purple" },
+]} />`,
+      <EventCalendar className="w-full" eventDetails defaultDate={new Date(2026, 5, 10)} events={[
+        { id: "review", title: "Design review", start: new Date(2026, 5, 10, 11), end: new Date(2026, 5, 10, 12), tone: "teal" },
+        { id: "offsite", title: "Team offsite", start: new Date(2026, 5, 17), end: new Date(2026, 5, 19), allDay: true, tone: "purple" },
+      ]} />),
     example("Week view", "Start with the week when times matter. Overlapping events share the width, and all-day events sit above the hours.",
       `<EventCalendar defaultView="week" defaultDate={new Date(2026, 5, 10)} events={[
   { id: "offsite", title: "Team offsite", start: new Date(2026, 5, 11), end: new Date(2026, 5, 13), allDay: true, tone: "purple" },

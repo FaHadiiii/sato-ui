@@ -4,7 +4,8 @@
 
 ### Added
 
-- Event Calendar with month, week, day, and list views, multi-day and overlapping events, selectable days and half hours, a layout for narrow spaces, keyboard navigation, and localized dates.
+- Event Calendar with month, week, day, and list views, multi-day and overlapping events, selectable days and half hours, a layout for narrow spaces, keyboard navigation, and localized dates. Apps can let people view, add, edit, duplicate, and delete events, with Undo.
+- Popover accepts `anchor` and `finalFocus`, and works without a trigger when controlled.
 
 ## 0.1.2 · 2026-12-16
 
