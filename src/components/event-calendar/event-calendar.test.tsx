@@ -3,7 +3,7 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { Field } from "../field";
-import { EventCalendar } from "./index";
+import { EventCalendar, type CalendarEvent } from "./index";
 
 const at = (date: number, hour = 0, minute = 0) => new Date(2026, 5, date, hour, minute);
 const june = { locale: "en-US", defaultDate: at(1) };
@@ -392,9 +392,9 @@ it("labels each day of an event crossing midnight", () => {
     { id: "launch", title: "Launch", start: at(10, 22), end: at(12, 1) },
   ]} />);
   const visible = (name: string) => screen.getByRole("region", { name }).querySelector('li [aria-hidden="true"]');
-  expect(visible("Wednesday, June 10, 2026")).toHaveTextContent(/^10:00 PMLaunch$/);
-  expect(visible("Thursday, June 11, 2026")).toHaveTextContent(/^All dayLaunch$/);
-  expect(visible("Friday, June 12, 2026")).toHaveTextContent(/^– 1:00 AMLaunch$/);
+  expect(visible("Wednesday, June 10, 2026")).toHaveTextContent(/^10:00 PMLaunchDay 1 of 3$/);
+  expect(visible("Thursday, June 11, 2026")).toHaveTextContent(/^All dayLaunchDay 2 of 3$/);
+  expect(visible("Friday, June 12, 2026")).toHaveTextContent(/^– 1:00 AMLaunchDay 3 of 3$/);
 });
 
 it("explains an empty month", () => {
@@ -443,7 +443,7 @@ it("lists timed events by when they begin on that day", () => {
 
 it("shows only times for an event ending at midnight", () => {
   render(<EventCalendar {...june} defaultView="list" events={[{ id: "party", title: "Party", start: at(12, 22), end: at(13) }]} />);
-  expect(screen.getByRole("listitem").querySelector('[aria-hidden="true"]')).toHaveTextContent(/^10:00 PM – 12:00 AMParty$/);
+  expect(screen.getByRole("listitem").querySelector('[aria-hidden="true"]')).toHaveTextContent(/^10:00 PM – 12:00 AMParty2 hr$/);
 });
 
 it("keeps its layers below the app's own", () => {
@@ -867,4 +867,35 @@ it("scrolls a narrow week to today", async () => {
   expect(scroller.scrollLeft).toBe(0);
   await userEvent.click(screen.getByRole("button", { name: "Today" }));
   expect(scroller.scrollLeft).toBe(5 * 94);
+});
+
+it("marks sidebar days that have events", () => {
+  const event = (id: string, date: number, tone?: CalendarEvent["tone"]) => ({ id, title: `Event ${id}`, start: at(date, 9), tone });
+  render(<EventCalendar locale="en-US" defaultDate={at(10)} defaultView="day" events={[
+    event("a", 15, "teal"), event("b", 15, "danger"), event("c", 15), event("d", 15),
+    { id: "trip", title: "Trip", start: at(17), end: at(19), allDay: true, tone: "purple" },
+  ]} />);
+  const cell = (name: string) => screen.getByRole("button", { name }).closest("td")!;
+  const busy = cell("Monday, June 15, 2026, Event a, Event b, Event c, Event d");
+  expect([...busy.querySelectorAll("[data-calendar-dot]")].map((dot) => dot.className)).toEqual([
+    expect.stringMatching(/teal/), expect.stringMatching(/danger/), expect.any(String),
+  ]);
+  expect(cell("Wednesday, June 17, 2026, Trip").querySelectorAll("[data-calendar-dot]")).toHaveLength(1);
+  expect(cell("Thursday, June 18, 2026, Trip").querySelectorAll("[data-calendar-dot]")).toHaveLength(1);
+  expect(cell("Friday, June 19, 2026").querySelector("[data-calendar-dot]")).toBeNull();
+});
+
+it("explains each row of the list", () => {
+  const { rerender } = render(<EventCalendar {...june} defaultView="list" events={[
+    standup, { id: "offsite", title: "Offsite", start: at(29), end: new Date(2026, 6, 3), allDay: true }, { id: "release", title: "Release", start: at(10, 15) },
+  ]} />);
+  const rows = (date: string) => within(screen.getByRole("region", { name: date })).getAllByRole("listitem")
+    .map((row) => row.querySelector("[aria-hidden]")!.textContent!.replace(/\s/g, " "));
+  expect(rows("Wednesday, June 10, 2026")).toEqual(["9:00 – 9:30 AMStandup30 min", "3:00 PMRelease"]);
+  expect(rows("Monday, June 29, 2026")).toEqual(["All dayOffsiteDay 1 of 4"]);
+  expect(rows("Tuesday, June 30, 2026")).toEqual(["All dayOffsiteDay 2 of 4"]);
+  rerender(<EventCalendar {...june} view="list" labels={{ dayOf: (number, total) => `Hari ${number}/${total}` }} events={[
+    { id: "offsite", title: "Offsite", start: at(29), end: new Date(2026, 6, 3), allDay: true },
+  ]} />);
+  expect(rows("Tuesday, June 30, 2026")).toEqual(["All dayOffsiteHari 2/4"]);
 });

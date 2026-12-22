@@ -41,6 +41,8 @@ export interface EventCalendarLabels {
   empty?: string;
   /** Shown for a day without events when the calendar is narrow. */
   emptyDay?: string;
+  /** Which day of a longer event a list row shows. */
+  dayOf?: (number: number, total: number) => string;
   /** Labels for the date picker beside the day view. */
   datePicker?: DatePickerProps["labels"];
   /** Text for viewing, adding, editing, and deleting events. */
@@ -96,6 +98,7 @@ const defaultLabels: Required<EventCalendarLabels> = {
   more: (count) => `+${count} more`,
   empty: "No events this month",
   emptyDay: "No events this day",
+  dayOf: (number, total) => `Day ${number} of ${total}`,
   datePicker: {},
   editing: {},
 };
@@ -289,7 +292,7 @@ function EventCalendarRoot<E extends CalendarEvent>(
           {view === "day" && <DaySidebar context={context} locale={locale} weekStartsOn={weekStartsOn}>{daySidebar}</DaySidebar>}
         </div>
       )}
-      {view === "list" && <ListView context={context} />}
+      {view === "list" && <ListView context={context} locale={locale} />}
       {(eventDetails || onEventSave || onEventDelete) && (
         <EventEditor context={context} labels={editingLabels} locale={locale} events={events}
           open={open} setOpen={setOpen} rangeKey={rangeKey} root={root} onEventSave={onEventSave} onEventDelete={onEventDelete} toastManager={toastManager} />
