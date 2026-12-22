@@ -4,6 +4,7 @@ import { cn } from "../../lib/cn";
 import { changeMonth, day, monthStart, sameDay } from "../../lib/date";
 import { Button } from "../button";
 import { ButtonGroup } from "../button-group";
+import { Empty } from "../empty";
 import { Popover, PopoverClose } from "../popover";
 import { eventSpans, layoutWeek, spansOnDay, type CalendarEvent, type CalendarEventTone, type EventSpan, type WeekSegment } from "./layout";
 
@@ -127,6 +128,7 @@ function EventCalendarRoot<E extends CalendarEvent>(
   const grid = React.useRef<HTMLTableElement>(null);
   const focusAfterChange = React.useRef(false);
   const titleId = React.useId();
+  const gridLabelledBy = labelledBy ?? (ariaLabel ? undefined : titleId);
   const spans = React.useMemo(() => eventSpans(events), [events]);
   const gridStart = day(month, -((month.getDay() - weekStartsOn + 7) % 7));
 
@@ -223,7 +225,19 @@ function EventCalendarRoot<E extends CalendarEvent>(
     );
   }
 
-  function renderRow(event: E, when: string) {
+  /** The part of the event's time that falls on this day, or undefined when it fills the day. */
+  function timeOnDay({ event, first, last, end }: EventSpan<E>, date: Date) {
+    if (event.allDay || (+first < +date && +date < +last)) return undefined;
+    if (end && +first === +last) return time.formatRange(event.start, end);
+    return end && +date === +last ? `– ${time.format(end)}` : time.format(event.start);
+  }
+
+  function eventsByDay(date: Date) {
+    const items = spansOnDay(spans, date).map((item) => ({ item, when: timeOnDay(item, date) }));
+    return [...items.filter(({ when }) => when == null), ...items.filter(({ when }) => when != null)];
+  }
+
+  function renderRow(event: E, when = labels.allDay) {
     return renderEvent ? renderEvent(event, { view }) : <>
       <span className={cn("me-2 size-1.5 shrink-0 rounded-full", dotTones[event.tone ?? "neutral"])} />
       <span className="me-2 shrink-0 tabular-nums text-sato-ink-subtle">{when}</span>
@@ -242,9 +256,9 @@ function EventCalendarRoot<E extends CalendarEvent>(
           style={{ top: `${dateHeight + visibleRows * rowHeight}rem`, height: `${rowHeight - 0.125}rem` }}>{more}</button>
       }>
         <ul className="-mx-2 mt-2 max-h-64 overflow-y-auto">
-          {spansOnDay(spans, date).map((item, index) => {
+          {eventsByDay(date).map(({ item, when }, index) => {
             const content = <ItemContent name={eventName(item)}>
-              {renderRow(item.event, item.event.allDay ? labels.allDay : time.format(item.event.start))}
+              {renderRow(item.event, when)}
             </ItemContent>;
             return <li key={`${item.event.id}-${index}`}>
               {onEventClick
@@ -289,6 +303,61 @@ function EventCalendarRoot<E extends CalendarEvent>(
     );
   }
 
+  function renderMonth() {
+    return (
+      <div className="overflow-x-auto">
+        <table ref={grid} role="grid" aria-label={ariaLabel} aria-labelledby={gridLabelledBy}
+          className="w-full min-w-[40rem] table-fixed border-separate border-spacing-0">
+          <thead><tr>
+            {weekdays.map((offset) => {
+              const date = day(gridStart, offset);
+              return <th key={offset} scope="col" abbr={longWeekday.format(date)}
+                className="border-t border-sato-hairline px-2 py-1.5 text-end text-xs font-normal text-sato-ink-subtle">{shortWeekday.format(date)}</th>;
+            })}
+          </tr></thead>
+          <tbody>
+            {Array.from({ length: weeksShown }, (_, week) => {
+              const weekStart = day(gridStart, week * 7);
+              const segments = layoutWeek(spans, weekStart);
+              return <tr key={week}>{weekdays.map((column) => renderDay(day(weekStart, column), column, segments))}</tr>;
+            })}
+          </tbody>
+        </table>
+      </div>
+    );
+  }
+
+  function renderList() {
+    const dayCount = day(changeMonth(month, 1), -1).getDate();
+    const days = Array.from({ length: dayCount }, (_, index) => day(month, index))
+      .map((date) => ({ date, items: eventsByDay(date) }))
+      .filter(({ items }) => items.length > 0);
+    return (
+      <div role="group" aria-label={ariaLabel} aria-labelledby={gridLabelledBy} className="border-t border-sato-hairline">
+        {days.length === 0 && <div className="p-3"><Empty heading={labels.empty} /></div>}
+        {days.map(({ date, items }) => {
+          const headingId = `${titleId}-${date.getDate()}`;
+          return (
+            <section key={+date} aria-labelledby={headingId} className="not-first:border-t not-first:border-sato-hairline">
+              <h3 id={headingId} aria-current={+date === +today ? "date" : undefined}
+                className="bg-sato-recessed px-3 py-1.5 text-xs font-medium text-sato-ink-subtle aria-[current=date]:text-sato-ink-strong">{fullDate.format(date)}</h3>
+              <ul className="p-1">
+                {items.map(({ item, when }, index) => (
+                  <li key={`${item.event.id}-${index}`}>
+                    <CalendarItem name={eventName(item)} onClick={onEventClick && (() => onEventClick(item.event))}
+                      className={cn("block w-full rounded-sato-sm px-2 py-1.5", onEventClick && "hover:bg-sato-tint")}>
+                      {renderRow(item.event, when)}
+                    </CalendarItem>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          );
+        })}
+      </div>
+    );
+  }
+
   return (
     <div ref={ref} className={cn("min-w-0 overflow-hidden rounded-sato-card border border-sato-line bg-sato-base text-sm text-sato-ink", className)} {...props}>
       <div className="flex flex-wrap items-center gap-2 p-3">
@@ -313,25 +382,7 @@ function EventCalendarRoot<E extends CalendarEvent>(
           </ButtonGroup>
         </div>
       </div>
-      <div className="overflow-x-auto">
-        <table ref={grid} role="grid" aria-label={ariaLabel} aria-labelledby={labelledBy ?? (ariaLabel ? undefined : titleId)}
-          className="w-full min-w-[40rem] table-fixed border-separate border-spacing-0">
-          <thead><tr>
-            {weekdays.map((offset) => {
-              const date = day(gridStart, offset);
-              return <th key={offset} scope="col" abbr={longWeekday.format(date)}
-                className="border-t border-sato-hairline px-2 py-1.5 text-end text-xs font-normal text-sato-ink-subtle">{shortWeekday.format(date)}</th>;
-            })}
-          </tr></thead>
-          <tbody>
-            {Array.from({ length: weeksShown }, (_, week) => {
-              const weekStart = day(gridStart, week * 7);
-              const segments = layoutWeek(spans, weekStart);
-              return <tr key={week}>{weekdays.map((column) => renderDay(day(weekStart, column), column, segments))}</tr>;
-            })}
-          </tbody>
-        </table>
-      </div>
+      {view === "list" ? renderList() : renderMonth()}
     </div>
   );
 }

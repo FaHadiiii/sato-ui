@@ -184,3 +184,65 @@ it.each([[0, 1], [NaN, 3], [Infinity, 5]])("turns a limit of %s into %s visible 
   render(<EventCalendar {...june} events={calls(5)} maxEventsPerDay={limit} onEventClick={() => {}} />);
   expect(screen.getAllByRole("button", { name: /^Call/ })).toHaveLength(visible);
 });
+
+it("switches views", async () => {
+  const user = userEvent.setup();
+  const onViewChange = vi.fn();
+  const { unmount } = render(<EventCalendar {...june} events={[]} onViewChange={onViewChange} />);
+  await user.click(screen.getByRole("button", { name: "List" }));
+  expect(onViewChange).toHaveBeenCalledExactlyOnceWith("list");
+  expect(screen.queryByRole("grid")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "List" })).toHaveAttribute("aria-pressed", "true");
+  unmount();
+
+  render(<EventCalendar {...june} events={[]} view="month" onViewChange={onViewChange} />);
+  await user.click(screen.getByRole("button", { name: "List" }));
+  expect(onViewChange).toHaveBeenCalledTimes(2);
+  expect(screen.getByRole("grid")).toBeInTheDocument();
+});
+
+it("groups listed events by day within the month", () => {
+  render(<EventCalendar {...june} defaultView="list" events={[
+    standup,
+    { id: "offsite", title: "Offsite", start: at(29), end: new Date(2026, 6, 4), allDay: true },
+  ]} />);
+  expect(screen.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent)).toEqual([
+    "Wednesday, June 10, 2026", "Monday, June 29, 2026", "Tuesday, June 30, 2026",
+  ]);
+  const last = within(screen.getByRole("region", { name: "Tuesday, June 30, 2026" }));
+  expect(last.getByText("Offsite")).toBeInTheDocument();
+});
+
+it("lists all-day events before timed ones", () => {
+  render(<EventCalendar {...june} defaultView="list" events={[
+    { id: "night", title: "Night shift", start: at(9, 22), end: at(10, 6) },
+    { id: "holiday", title: "Holiday", start: at(10), allDay: true },
+  ]} />);
+  const items = within(screen.getByRole("region", { name: "Wednesday, June 10, 2026" })).getAllByRole("listitem");
+  expect(items[0]).toHaveTextContent(/All day.*Holiday/);
+  expect(items[1]).toHaveTextContent(/Night shift/);
+});
+
+it("labels each day of an event crossing midnight", () => {
+  render(<EventCalendar {...june} defaultView="list" events={[
+    { id: "launch", title: "Launch", start: at(10, 22), end: at(12, 1) },
+  ]} />);
+  const visible = (name: string) => screen.getByRole("region", { name }).querySelector('li [aria-hidden="true"]');
+  expect(visible("Wednesday, June 10, 2026")).toHaveTextContent(/^10:00 PMLaunch$/);
+  expect(visible("Thursday, June 11, 2026")).toHaveTextContent(/^All dayLaunch$/);
+  expect(visible("Friday, June 12, 2026")).toHaveTextContent(/^– 1:00 AMLaunch$/);
+});
+
+it("explains an empty month", () => {
+  const { rerender } = render(<EventCalendar {...june} defaultView="list" events={[]} />);
+  expect(screen.getByText("No events this month")).toBeInTheDocument();
+  rerender(<EventCalendar {...june} defaultView="list" events={[]} labels={{ empty: "Tiada acara" }} />);
+  expect(screen.getByText("Tiada acara")).toBeInTheDocument();
+});
+
+it("reports a clicked event from the list", async () => {
+  const onEventClick = vi.fn();
+  render(<EventCalendar {...june} defaultView="list" events={[standup]} onEventClick={onEventClick} />);
+  await userEvent.click(screen.getByRole("button", { name: /^Standup, / }));
+  expect(onEventClick).toHaveBeenCalledExactlyOnceWith(standup);
+});
