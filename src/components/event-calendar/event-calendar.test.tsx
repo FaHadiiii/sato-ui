@@ -85,3 +85,61 @@ it("forwards its ref and attributes", () => {
   expect(ref.current).toHaveClass("max-w-xl");
   expect(screen.getByRole("grid", { name: "Team calendar" })).toBeInTheDocument();
 });
+
+it("reports a clicked day once", async () => {
+  const user = userEvent.setup();
+  const onDateClick = vi.fn();
+  render(<EventCalendar {...june} events={[]} onDateClick={onDateClick} />);
+  const button = screen.getByRole("button", { name: "Wednesday, June 10, 2026" });
+  await user.click(button);
+  expect(onDateClick.mock.calls).toEqual([[at(10)]]);
+  await user.click(button.closest("td")!);
+  expect(onDateClick.mock.calls).toEqual([[at(10)], [at(10)]]);
+});
+
+it("does not report a day when an event is clicked", async () => {
+  const onDateClick = vi.fn();
+  const onEventClick = vi.fn();
+  render(<EventCalendar {...june} events={[standup]} onDateClick={onDateClick} onEventClick={onEventClick} />);
+  await userEvent.click(screen.getByRole("button", { name: /^Standup/ }));
+  expect(onEventClick).toHaveBeenCalledOnce();
+  expect(onDateClick).not.toHaveBeenCalled();
+});
+
+it("keeps days out of the tab order without a handler", () => {
+  render(<EventCalendar {...june} events={[]} />);
+  expect(screen.queryByRole("button", { name: "Wednesday, June 10, 2026" })).not.toBeInTheDocument();
+});
+
+it("moves between days with the keyboard", async () => {
+  const user = userEvent.setup();
+  const onDateClick = vi.fn();
+  render(<EventCalendar {...june} events={[]} onDateClick={onDateClick} />);
+  await user.click(screen.getByRole("button", { name: "Wednesday, June 10, 2026" }));
+  onDateClick.mockClear();
+  for (const [keys, date] of [
+    ["{ArrowRight}", at(11)],
+    ["{ArrowDown}", at(18)],
+    ["{Home}", at(14)],
+    ["{End}", at(20)],
+    ["{PageDown}", new Date(2026, 6, 20)],
+    ["{Shift>}{PageUp}{/Shift}", new Date(2025, 6, 20)],
+  ] as const) {
+    await user.keyboard(keys);
+    const name = new Intl.DateTimeFormat("en-US", { dateStyle: "full" }).format(date);
+    expect(screen.getByRole("button", { name })).toHaveFocus();
+    expect(screen.getByRole("grid").querySelectorAll('button[tabindex="0"]')).toHaveLength(1);
+  }
+  await user.keyboard("{Enter}");
+  expect(onDateClick.mock.calls).toEqual([[new Date(2025, 6, 20)]]);
+});
+
+it("keeps focus when crossing into another month", async () => {
+  const user = userEvent.setup();
+  const onMonthChange = vi.fn();
+  render(<EventCalendar {...june} events={[]} onDateClick={() => {}} onMonthChange={onMonthChange} />);
+  await user.click(screen.getByRole("button", { name: "Tuesday, June 30, 2026" }));
+  await user.keyboard("{ArrowRight}");
+  expect(onMonthChange).toHaveBeenCalledExactlyOnceWith(new Date(2026, 6, 1));
+  expect(screen.getByRole("button", { name: "Wednesday, July 1, 2026" })).toHaveFocus();
+});

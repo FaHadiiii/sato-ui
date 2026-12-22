@@ -1,7 +1,7 @@
 import * as React from "react";
 import { RiArrowLeftSLine, RiArrowRightSLine } from "@remixicon/react";
 import { cn } from "../../lib/cn";
-import { changeMonth, day, monthStart } from "../../lib/date";
+import { changeMonth, day, monthStart, sameDay } from "../../lib/date";
 import { Button } from "../button";
 import { ButtonGroup } from "../button-group";
 import { eventSpans, layoutWeek, type CalendarEvent, type CalendarEventTone, type EventSpan, type WeekSegment } from "./layout";
@@ -30,6 +30,7 @@ export interface EventCalendarProps<E extends CalendarEvent = CalendarEvent>
   defaultView?: EventCalendarView;
   onViewChange?: (view: EventCalendarView) => void;
   onEventClick?: (event: E) => void;
+  onDateClick?: (date: Date) => void;
   /** Replaces an event's visible content. Must not contain interactive elements. */
   renderEvent?: (event: E, context: { view: EventCalendarView }) => React.ReactNode;
   maxEventsPerDay?: number;
@@ -91,17 +92,17 @@ function CalendarItem({ name, onClick, className, style, children }: CalendarIte
     <span aria-hidden="true" className="flex size-full min-w-0 items-center">{children}</span>
   </>;
   return onClick ? (
-    <button type="button" style={style} onClick={onClick}
+    <button type="button" data-calendar-item="" style={style} onClick={onClick}
       className={cn("cursor-pointer text-start outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sato-focus", className)}>
       {content}
     </button>
-  ) : <div style={style} className={className}>{content}</div>;
+  ) : <div data-calendar-item="" style={style} className={className}>{content}</div>;
 }
 
 function EventCalendarRoot<E extends CalendarEvent>(
   {
     events, month: controlledMonth, defaultMonth, onMonthChange, view: controlledView, defaultView = "month", onViewChange,
-    onEventClick, renderEvent, maxEventsPerDay = 3, locale, weekStartsOn = 0, actions, labels: customLabels,
+    onEventClick, onDateClick, renderEvent, maxEventsPerDay = 3, locale, weekStartsOn = 0, actions, labels: customLabels,
     className, "aria-label": ariaLabel, "aria-labelledby": labelledBy, ...props
   }: EventCalendarProps<E>,
   ref: React.ForwardedRef<HTMLDivElement>,
@@ -112,6 +113,11 @@ function EventCalendarRoot<E extends CalendarEvent>(
   const [localView, setLocalView] = React.useState(defaultView);
   const month = controlledMonth ? monthStart(controlledMonth) : visibleMonth;
   const view = controlledView ?? localView;
+  const [focusedDay, setFocusedDay] = React.useState(today);
+  const activeDay = +monthStart(focusedDay) === +month ? focusedDay
+    : +monthStart(today) === +month ? today : month;
+  const grid = React.useRef<HTMLTableElement>(null);
+  const focusAfterChange = React.useRef(false);
   const titleId = React.useId();
   const spans = React.useMemo(() => eventSpans(events), [events]);
   const gridStart = day(month, -((month.getDay() - weekStartsOn + 7) % 7));
@@ -129,6 +135,40 @@ function EventCalendarRoot<E extends CalendarEvent>(
     if (+next === +month) return;
     if (controlledMonth === undefined) setVisibleMonth(next);
     onMonthChange?.(next);
+  }
+
+  React.useLayoutEffect(() => {
+    if (!focusAfterChange.current) return;
+    focusAfterChange.current = false;
+    grid.current?.querySelector<HTMLButtonElement>('button[tabindex="0"]')?.focus();
+  }, [focusedDay, +month]);
+
+  function onDayKey(event: React.KeyboardEvent, date: Date) {
+    const weekdayIndex = (date.getDay() - weekStartsOn + 7) % 7;
+    let next: Date;
+    switch (event.key) {
+      case "ArrowLeft": next = day(date, -1); break;
+      case "ArrowRight": next = day(date, 1); break;
+      case "ArrowUp": next = day(date, -7); break;
+      case "ArrowDown": next = day(date, 7); break;
+      case "Home": next = day(date, -weekdayIndex); break;
+      case "End": next = day(date, 6 - weekdayIndex); break;
+      case "PageUp": next = changeMonth(date, event.shiftKey ? -12 : -1); break;
+      case "PageDown": next = changeMonth(date, event.shiftKey ? 12 : 1); break;
+      default: return;
+    }
+    event.preventDefault();
+    focusAfterChange.current = true;
+    setFocusedDay(next);
+    showMonth(next);
+  }
+
+  function onDayClick(event: React.MouseEvent<HTMLElement>, date: Date) {
+    const target = event.target as Element;
+    // React also bubbles clicks from popovers portaled out of this cell.
+    if (!event.currentTarget.contains(target) || target.closest("[data-calendar-item]")) return;
+    setFocusedDay(date);
+    onDateClick?.(date);
   }
 
   function showView(next: EventCalendarView) {
@@ -177,16 +217,26 @@ function EventCalendarRoot<E extends CalendarEvent>(
 
   function renderDay(date: Date, column: number, segments: WeekSegment<E>[]) {
     const isToday = +date === +today;
+    const dayProps = {
+      "aria-current": isToday ? "date" as const : undefined,
+      className: cn(
+        "inline-flex h-6 min-w-6 items-center justify-center rounded-sato-control px-1 text-xs tabular-nums",
+        date.getMonth() !== month.getMonth() && "text-sato-ink-subtle",
+        isToday && "bg-sato-accent font-medium text-sato-accent-ink",
+      ),
+      children: dayNumber.format(date),
+    };
     return (
       <td key={column} role="gridcell"
-        className="relative border-t border-sato-hairline p-0 align-top not-first:border-s"
+        onClick={onDateClick && ((event) => onDayClick(event, date))}
+        className={cn("relative border-t border-sato-hairline p-0 align-top not-first:border-s", onDateClick && "cursor-pointer")}
         style={{ height: `${dateHeight + (maxEventsPerDay + 1) * rowHeight}rem` }}>
         <div className="flex justify-end p-1">
-          <span aria-current={isToday ? "date" : undefined} className={cn(
-            "inline-flex h-6 min-w-6 items-center justify-center rounded-sato-control px-1 text-xs tabular-nums",
-            date.getMonth() !== month.getMonth() && "text-sato-ink-subtle",
-            isToday && "bg-sato-accent font-medium text-sato-accent-ink",
-          )}>{dayNumber.format(date)}</span>
+          {onDateClick ? (
+            <button type="button" {...dayProps} aria-label={fullDate.format(date)} tabIndex={sameDay(activeDay, date) ? 0 : -1}
+              onKeyDown={(event) => onDayKey(event, date)}
+              className={cn(dayProps.className, "cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-sato-focus", !isToday && "hover:bg-sato-tint")} />
+          ) : <span {...dayProps} />}
         </div>
         {segments.map((segment, index) => segment.column === column && renderSegment(segment, index))}
       </td>
@@ -218,7 +268,7 @@ function EventCalendarRoot<E extends CalendarEvent>(
         </div>
       </div>
       <div className="overflow-x-auto">
-        <table role="grid" aria-label={ariaLabel} aria-labelledby={labelledBy ?? (ariaLabel ? undefined : titleId)}
+        <table ref={grid} role="grid" aria-label={ariaLabel} aria-labelledby={labelledBy ?? (ariaLabel ? undefined : titleId)}
           className="w-full min-w-[40rem] table-fixed border-separate border-spacing-0">
           <thead><tr>
             {weekdays.map((offset) => {
