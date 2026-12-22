@@ -2,6 +2,7 @@ import * as React from "react";
 import { RiArrowLeftSLine, RiArrowRightSLine } from "@remixicon/react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "../../lib/cn";
+import { changeMonth, day, monthStart, sameDay } from "../../lib/date";
 import { FieldContext, useFieldProps } from "../../lib/field-context";
 import { Button } from "../button";
 import { Select } from "../select";
@@ -69,32 +70,6 @@ export type DatePickerProps = CalendarProps & (
     maxSelected?: never;
   })
 );
-
-function day(date: Date, offset = 0) {
-  const result = new Date(date);
-  result.setHours(0, 0, 0, 0);
-  result.setDate(result.getDate() + offset);
-  return result;
-}
-
-function monthStart(date: Date) {
-  const result = day(date);
-  result.setDate(1);
-  return result;
-}
-
-function changeMonth(date: Date, offset: number) {
-  const result = monthStart(date);
-  result.setMonth(result.getMonth() + offset);
-  const end = new Date(result);
-  end.setMonth(end.getMonth() + 1, 0);
-  result.setDate(Math.min(date.getDate(), end.getDate()));
-  return result;
-}
-
-function sameDay(a: Date | undefined, b: Date) {
-  return a != null && +day(a) === +b;
-}
 
 function monthOffset(from: Date, to: Date) {
   return (to.getFullYear() - from.getFullYear()) * 12 + to.getMonth() - from.getMonth();
