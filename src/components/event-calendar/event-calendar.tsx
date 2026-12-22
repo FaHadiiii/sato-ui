@@ -5,8 +5,8 @@ import { layerPanelClassName, layerShellClassName } from "../../lib/layer";
 import { changeMonth, day, monthStart } from "../../lib/date";
 import { FieldContext } from "../../lib/field-context";
 import { Button } from "../button";
-import { ButtonGroup } from "../button-group";
 import type { DatePickerProps } from "../date-picker";
+import { Kbd } from "../kbd";
 import { Select } from "../select";
 import { DaySidebar } from "./day-sidebar";
 import { eventRef, newDraft, newEventId, proposedStart, type EventDraft } from "./editing";
@@ -80,6 +80,8 @@ export interface EventCalendarProps<E extends CalendarEvent = CalendarEvent>
   maxEventsPerDay?: number;
   locale?: string;
   weekStartsOn?: 0 | 1 | 2 | 3 | 4 | 5 | 6;
+  /** Turns on single-key shortcuts while focus is in the calendar: M, W, D, and L for views, T for today, N for a new event. Defaults to true. */
+  shortcuts?: boolean;
   actions?: React.ReactNode;
   /** Shown below the date picker in day view. */
   daySidebar?: React.ReactNode;
@@ -110,6 +112,9 @@ function withDefaults<T extends object>(defaults: Required<T>, custom: T | undef
 }
 
 const allViews: readonly EventCalendarView[] = ["month", "week", "day", "list"];
+const viewKeys: Record<EventCalendarView, string> = { month: "M", week: "W", day: "D", list: "L" };
+// The usual hover tint is too close to the card's shell.
+const quietClassName = "bg-transparent shadow-none hover:bg-sato-accent-tint";
 
 function visibleRange(view: EventCalendarView, date: Date, weekStartsOn: number): EventCalendarRange {
   const weekStart = (target: Date) => day(target, -((target.getDay() - weekStartsOn + 7) % 7));
@@ -156,7 +161,7 @@ function EventCalendarRoot<E extends CalendarEvent>(
     events, date: controlledDate, defaultDate, onDateChange, view: controlledView, defaultView = "month", onViewChange,
     views, onRangeChange, onEventClick, onDateClick, onEventSave, onEventDelete,
     eventDetails = !!(onEventSave || onEventDelete), toastManager, renderEvent, maxEventsPerDay = 3, locale, weekStartsOn = 0,
-    actions, daySidebar, labels: customLabels, className, "aria-label": ariaLabel, "aria-labelledby": labelledBy, ...props
+    shortcuts = true, actions, daySidebar, labels: customLabels, className, onKeyDown, "aria-label": ariaLabel, "aria-labelledby": labelledBy, ...props
   }: EventCalendarProps<E>,
   ref: React.ForwardedRef<HTMLDivElement>,
 ) {
@@ -202,7 +207,7 @@ function EventCalendarRoot<E extends CalendarEvent>(
     : formats.month.format(date);
   const detail = view === "day" ? formats.longWeekday.format(date)
     : view === "week" ? formats.mediumDate.formatRange(range.start, lastDay)
-    : formats.mediumDate.formatRange(monthStart(date), day(changeMonth(monthStart(date), 1), -1));
+    : undefined;
 
   const [open, setOpen] = React.useState<OpenEditor<E>>();
   const rangeKey = `${+range.start}-${+range.end}`;
@@ -236,6 +241,36 @@ function EventCalendarRoot<E extends CalendarEvent>(
     if (onEventSave && !closesCard.current) openForm(newDraft(next, clicked.allDay), trigger);
   }
 
+  const addButton = React.useRef<HTMLButtonElement>(null);
+  const viewSelect = React.useRef<HTMLButtonElement>(null);
+  const [shortcutCount, countShortcut] = React.useState(0);
+
+  function onShortcut(event: React.KeyboardEvent<HTMLDivElement>) {
+    onKeyDown?.(event);
+    const target = event.target as HTMLElement;
+    if (!shortcuts || event.defaultPrevented || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+    // React also reports keys pressed in this calendar's popups, which are elsewhere in the page.
+    if (!root.current?.contains(target)) return;
+    if (target !== viewSelect.current && target.closest("input, textarea, select, [contenteditable], [role=combobox]")) return;
+    const key = event.key.toUpperCase();
+    const nextView = offeredViews.find((option) => viewKeys[option] === key);
+    const run = nextView ? () => showView(nextView)
+      : key === "T" ? () => selectDate(today)
+      : key === "N" && onEventSave ? () => addButton.current?.click()
+      : undefined;
+    if (!run) return;
+    event.preventDefault();
+    run();
+    countShortcut((count) => count + 1);
+  }
+
+  // A shortcut may remove the focused day or event, and the next key needs focus in the calendar.
+  React.useEffect(() => {
+    if (shortcutCount && document.activeElement === document.body) root.current?.focus({ preventScroll: true });
+  }, [shortcutCount]);
+
+  const hint = (key: string) => shortcuts && !narrow && <Kbd aria-hidden="true">{key}</Kbd>;
+
   const editingLabels = withDefaults(defaultEditingLabels, labels.editing);
 
   const context: CalendarContext<E> = {
@@ -248,41 +283,44 @@ function EventCalendarRoot<E extends CalendarEvent>(
   };
 
   return (
-    <div ref={root} className={cn(layerShellClassName, "isolate min-w-0 text-sm text-sato-ink", className)} {...props}>
-      <div className={cn("flex gap-3 p-3", narrow ? "flex-col" : "flex-wrap items-center justify-between")}>
-        <div className="flex min-w-0 items-center gap-3">
-          {!narrow && <div data-calendar-today="" aria-hidden="true"
-            className="w-12 shrink-0 overflow-hidden rounded-sato-control border border-sato-line bg-sato-layer-panel text-center">
-            <div className="border-b border-sato-hairline bg-sato-recessed text-[0.625rem]/4 font-medium uppercase text-sato-ink-subtle">{formats.shortMonth.format(today)}</div>
-            <div className="text-base/7 font-semibold tabular-nums text-sato-ink-strong">{formats.day.format(today)}</div>
-          </div>}
-          <div aria-live="polite" aria-atomic="true" className="min-w-0">
+    <div ref={root} tabIndex={-1} onKeyDown={onShortcut}
+      className={cn(layerShellClassName, "isolate min-w-0 text-sm text-sato-ink outline-none focus-visible:ring-2 focus-visible:ring-sato-focus", className)} {...props}>
+      <div className={cn("flex gap-x-4 gap-y-3 py-2.5 ps-3 pe-2.5", narrow ? "flex-col" : "flex-wrap items-center justify-between")}>
+        <div className={cn("flex min-w-0 items-center gap-3", narrow && "justify-between")}>
+          <div aria-live="polite" aria-atomic="true" className="min-w-32">
             <h2 id={titleId} className="text-base/6 font-semibold text-sato-ink-strong">{title}</h2>
-            <p className="text-xs text-sato-ink-subtle">{detail}</p>
+            {detail && <p className="text-xs text-sato-ink-subtle">{detail}</p>}
           </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {actions}
-          {onEventSave && (
-            <Button size="sm" onClick={(event) => openForm(newDraft(proposedStart(date, new Date()), false), event.currentTarget)}>
-              <RiAddLine aria-hidden="true" />{editingLabels.add}
-            </Button>
-          )}
-          <ButtonGroup>
-            <Button variant="secondary" size="icon" className="size-7" aria-label={labels.previous} onClick={() => move(-1)}>
+          <div className="flex shrink-0 items-center gap-1">
+            <Button variant="ghost" size="icon" className={cn("size-7", quietClassName)} aria-label={labels.previous} onClick={() => move(-1)}>
               <RiArrowLeftSLine aria-hidden="true" className="rtl:-scale-x-100" />
             </Button>
-            <Button variant="secondary" size="sm" onClick={() => selectDate(today)}>{labels.today}</Button>
-            <Button variant="secondary" size="icon" className="size-7" aria-label={labels.next} onClick={() => move(1)}>
+            <Button variant="ghost" size="icon" className={cn("size-7", quietClassName)} aria-label={labels.next} onClick={() => move(1)}>
               <RiArrowRightSLine aria-hidden="true" className="rtl:-scale-x-100" />
             </Button>
-          </ButtonGroup>
+            <Button variant="secondary" size="sm" className={cn("ms-1", quietClassName)}
+              aria-keyshortcuts={shortcuts ? "T" : undefined} onClick={() => selectDate(today)}>{labels.today}{hint("T")}</Button>
+          </div>
+        </div>
+        <div className={cn("flex flex-wrap items-center gap-2", narrow && "justify-between")}>
+          {actions}
           {offeredViews.length > 1 && (
             <FieldContext.Provider value={null}>
-              <Select aria-label={labels.view} className="h-7 w-auto text-xs" value={view}
-                options={offeredViews.map((option) => ({ value: option, label: labels[option] }))}
+              {/* The keys belong in the menu, not on its button. */}
+              <Select ref={viewSelect} aria-label={labels.view} value={view}
+                className={cn("h-7 w-auto text-xs [&_kbd]:hidden [&_span]:w-auto", quietClassName)}
+                options={offeredViews.map((option) => ({
+                  value: option,
+                  label: <span className="flex w-24 items-center justify-between gap-2">{labels[option]}{hint(viewKeys[option])}</span>,
+                }))}
                 onValueChange={(next) => { if (next) showView(next as EventCalendarView); }} />
             </FieldContext.Provider>
+          )}
+          {onEventSave && (
+            <Button ref={addButton} size="sm" aria-keyshortcuts={shortcuts ? "N" : undefined}
+              onClick={(event) => openForm(newDraft(proposedStart(date, new Date()), false), event.currentTarget)}>
+              <RiAddLine aria-hidden="true" />{editingLabels.add}{hint("N")}
+            </Button>
           )}
         </div>
       </div>

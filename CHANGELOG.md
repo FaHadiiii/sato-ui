@@ -4,7 +4,7 @@
 
 ### Added
 
-- Event Calendar with month, week, day, and list views, multi-day and overlapping events, selectable days and half hours, a layout for narrow spaces, keyboard navigation, and localized dates. Apps can let people view, add, edit, duplicate, and delete events, with Undo.
+- Event Calendar with month, week, day, and list views, multi-day and overlapping events, selectable days and half hours, a layout for narrow spaces, keyboard navigation and shortcuts, and localized dates. Apps can let people view, add, edit, duplicate, and delete events, with Undo.
 - Date Picker accepts `dayMarker` to mark days, such as those with events.
 - Popover accepts `anchor` and `finalFocus`, and works without a trigger when controlled.
 

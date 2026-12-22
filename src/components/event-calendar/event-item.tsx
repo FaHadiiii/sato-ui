@@ -9,7 +9,6 @@ export function calendarFormats(locale?: string) {
   const format = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale, options);
   return {
     month: format({ month: "long", year: "numeric" }),
-    shortMonth: format({ month: "short" }),
     mediumDate: format({ dateStyle: "medium" }),
     longDate: format({ dateStyle: "long" }),
     fullDate: format({ dateStyle: "full" }),

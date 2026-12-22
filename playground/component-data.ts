@@ -541,6 +541,7 @@ renderEvent: Replace an event's visible content in every view. Do not return int
 maxEventsPerDay: Event rows shown per day in the month and in the all-day row before the rest move into a popover. Defaults to 3.
 actions: Optional header content, such as a search field.
 daySidebar: Optional content below the date picker in day view, such as the selected event's details.
+shortcuts: Keys that work while focus is in the calendar. M, W, D, and L change the view, T returns to today, and N adds an event. Set to false to turn them off.
 locale / weekStartsOn / labels: Localize dates, the first day of the week, and built-in text. Text for details, the form, and messages is in labels.editing.`),
       doc("Meter", "Meter", "Show a numeric measurement within a known range.", '<Meter label="Storage used" value={65} />',
         `label / value: Name and current measurement.

@@ -285,15 +285,16 @@ it("uses the last day of a shorter month", async () => {
 });
 
 it.each([
-  ["month", at(10), /^June 2026$/, /Jun 1\D+30, 2026/],
-  ["list", at(10), /^June 2026$/, /Jun 1\D+30, 2026/],
+  ["month", at(10), /^June 2026$/, undefined],
+  ["list", at(10), /^June 2026$/, undefined],
   ["week", at(30), /June.*July 2026/, /Jun 28\D+Jul 4, 2026/],
   ["day", at(10), /^June 10, 2026$/, /^Wednesday$/],
 ] as const)("titles the %s view", (view, date, title, detail) => {
   render(<EventCalendar locale="en-US" events={[]} defaultDate={date} defaultView={view} />);
   const heading = screen.getByRole("heading", { level: 2 });
   expect(heading).toHaveTextContent(title);
-  expect(heading.nextElementSibling).toHaveTextContent(detail);
+  if (detail) expect(heading.nextElementSibling).toHaveTextContent(detail);
+  else expect(heading.nextElementSibling).toBeNull();
 });
 
 it("announces moves within a month", async () => {
@@ -337,7 +338,9 @@ it("does not loop when the range handler sets state", () => {
 it("limits the offered views", async () => {
   const { rerender } = render(<EventCalendar {...june} events={[]} views={["month", "week"]} />);
   await userEvent.click(screen.getByRole("combobox", { name: "Calendar view" }));
-  expect((await screen.findAllByRole("option")).map((option) => option.textContent)).toEqual(["Month", "Week"]);
+  expect(await screen.findAllByRole("option")).toHaveLength(2);
+  expect(screen.getByRole("option", { name: "Month" })).toBeInTheDocument();
+  expect(screen.getByRole("option", { name: "Week" })).toBeInTheDocument();
   rerender(<EventCalendar {...june} events={[]} views={["month"]} />);
   expect(screen.queryByRole("combobox", { name: "Calendar view" })).not.toBeInTheDocument();
 });
@@ -349,12 +352,73 @@ it("still shows a view when the offered ones do not fit", () => {
   expect(screen.getByRole("grid")).toBeInTheDocument();
 });
 
-it("shows today on the tile", () => {
-  const { container } = render(<EventCalendar {...june} events={[]} />);
-  expect(container.querySelector("[data-calendar-today]")).toHaveAttribute("aria-hidden", "true");
-  const now = new Date();
-  expect(container.querySelector("[data-calendar-today]"))
-    .toHaveTextContent(new Intl.DateTimeFormat("en-US", { month: "short" }).format(now) + now.getDate());
+it("adds dates under the title only when they say more than the month", () => {
+  const { rerender } = render(<EventCalendar {...june} events={[]} view="month" />);
+  const heading = () => screen.getByRole("heading", { level: 2 }).parentElement;
+  expect(heading()).toHaveTextContent(/^June 2026$/);
+  rerender(<EventCalendar {...june} events={[]} view="list" />);
+  expect(heading()).toHaveTextContent(/^June 2026$/);
+  rerender(<EventCalendar {...june} events={[]} view="day" />);
+  expect(heading()).toHaveTextContent(/^June 1, 2026Monday$/);
+});
+
+it("changes the view and returns to today with keys", async () => {
+  const user = userEvent.setup();
+  const onViewChange = vi.fn();
+  render(<EventCalendar {...june} events={[]} views={["month", "week", "list"]} onViewChange={onViewChange} onDateClick={() => {}} />);
+  await user.keyboard("w");
+  expect(onViewChange).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: "Next" }));
+  await user.keyboard("{Control>}w{/Control}d");
+  expect(onViewChange).not.toHaveBeenCalled();
+  await user.keyboard("w");
+  expect(onViewChange).toHaveBeenLastCalledWith("week");
+  await user.keyboard("L");
+  expect(onViewChange).toHaveBeenLastCalledWith("list");
+  await user.keyboard("t");
+  expect(screen.getByRole("heading", { level: 2 }))
+    .toHaveTextContent(new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" }).format(new Date()));
+});
+
+it("keeps keys working after the focused day is gone", async () => {
+  const user = userEvent.setup();
+  const onViewChange = vi.fn();
+  render(<EventCalendar {...june} events={[]} onViewChange={onViewChange} onDateClick={() => {}} data-testid="calendar" />);
+  await user.click(screen.getByRole("button", { name: "Friday, June 12, 2026" }));
+  await user.keyboard("l");
+  expect(screen.getByTestId("calendar")).toHaveFocus();
+  await user.keyboard("m");
+  expect(onViewChange.mock.calls).toEqual([["list"], ["month"]]);
+});
+
+it("leaves keys to text fields, other menus, and calendars without shortcuts", async () => {
+  const user = userEvent.setup();
+  const onViewChange = vi.fn();
+  const props = { ...june, events: [], onViewChange, defaultView: "day" as const };
+  const { rerender } = render(<EventCalendar {...props} actions={<input aria-label="Search" />} />);
+  await user.type(screen.getByRole("textbox", { name: "Search" }), "wml");
+  screen.getByRole("combobox", { name: "Month" }).focus();
+  await user.keyboard("w");
+  expect(onViewChange).not.toHaveBeenCalled();
+  rerender(<EventCalendar {...props} shortcuts={false} />);
+  screen.getByRole("button", { name: "Next" }).focus();
+  await user.keyboard("w");
+  expect(onViewChange).not.toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: "Today" }).querySelector("kbd")).toBeNull();
+});
+
+it("shows its keys without changing what buttons are called", async () => {
+  render(<EventCalendar {...june} events={[]} onEventSave={() => {}} />);
+  const add = screen.getByRole("button", { name: "Add event" });
+  expect(add).toHaveTextContent(/^Add eventN$/);
+  expect(add).toHaveAttribute("aria-keyshortcuts", "N");
+  expect(screen.getByRole("button", { name: "Today" })).toHaveTextContent(/^TodayT$/);
+  add.focus();
+  await userEvent.keyboard("n");
+  expect(await screen.findByRole("dialog", { name: "Add event" })).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByRole("textbox", { name: "Title" })).toHaveFocus());
+  await userEvent.keyboard("wn");
+  expect(screen.getByRole("textbox", { name: "Title" })).toHaveValue("wn");
 });
 
 it("keeps focus when the next month has fewer weeks", async () => {
@@ -746,7 +810,7 @@ it("shows dots and the selected day's events when narrow", async () => {
   expect(cell).toHaveTextContent("10+2");
   const list = within(screen.getByRole("region", { name: "Wednesday, June 10, 2026" }));
   expect(list.getAllByRole("listitem")).toHaveLength(5);
-  expect(container.querySelector("[data-calendar-today]")).toBeNull();
+  expect(container.querySelector("kbd")).toBeNull();
   await userEvent.click(screen.getByRole("button", { name: "Friday, June 12, 2026" }));
   expect(screen.getByText("No events this day")).toBeInTheDocument();
 });
