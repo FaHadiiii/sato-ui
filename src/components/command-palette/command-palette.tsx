@@ -19,6 +19,8 @@ export interface CommandPaletteItem {
   keywords?: readonly string[];
   icon?: React.ReactNode;
   disabled?: boolean;
+  /** Shows a key that also runs the command. The application handles the key. */
+  shortcut?: string;
   onSelect: () => void;
 }
 export interface CommandPaletteProps extends Omit<DialogProps, "children" | "initialFocus" | "title"> {
@@ -27,6 +29,8 @@ export interface CommandPaletteProps extends Omit<DialogProps, "children" | "ini
   searchLabel?: string;
   placeholder?: string;
   emptyMessage?: React.ReactNode;
+  /** The most matches to draw at once. Searching still covers every item. */
+  limit?: number;
 }
 
 interface CommandGroup {
@@ -37,7 +41,7 @@ interface CommandGroup {
 export const CommandPalette = React.forwardRef<HTMLDivElement, CommandPaletteProps>(function CommandPalette(
   { items, title = "Command palette", searchLabel = "Search commands", placeholder = "Search commands…",
     emptyMessage = "No commands found.", trigger, description, closeLabel = "Close command palette",
-    size = "lg", className, finalFocus, ...props }, ref,
+    size = "lg", limit, className, finalFocus, ...props }, ref,
 ) {
   const searchRef = React.useRef<HTMLInputElement>(null);
   const { contains } = Base.useFilter();
@@ -71,6 +75,7 @@ export const CommandPalette = React.forwardRef<HTMLDivElement, CommandPalettePro
               inline
               open
               autoHighlight="always"
+              limit={limit}
               itemToStringValue={(item) => item.label}
               filter={(item, query) => contains(item.label, query) || (item.keywords?.some((keyword) => contains(keyword, query)) ?? false)}
             >
@@ -126,6 +131,7 @@ function CommandItem({ itemProps, item }: {
     <Dialog.Close render={<div {...itemProps} />} nativeButton={false} disabled={item.disabled} onClick={item.onSelect}>
       {item.icon && <span aria-hidden="true" className="shrink-0 text-sato-ink-subtle [&_svg]:size-4">{item.icon}</span>}
       <span className="min-w-0 flex-1 truncate">{item.label}</span>
+      {item.shortcut && <Kbd aria-hidden="true">{item.shortcut}</Kbd>}
       <RiCornerDownLeftLine aria-hidden="true" data-command-enter="" className="size-4 shrink-0 text-sato-ink-subtle opacity-0" />
     </Dialog.Close>
   );

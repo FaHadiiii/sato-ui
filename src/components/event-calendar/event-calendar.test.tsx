@@ -362,7 +362,7 @@ it("adds dates under the title only when they say more than the month", () => {
   expect(heading()).toHaveTextContent(/^June 1, 2026Monday$/);
 });
 
-it("changes the view and returns to today with keys", async () => {
+it("changes the view with keys", async () => {
   const user = userEvent.setup();
   const onViewChange = vi.fn();
   render(<EventCalendar {...june} events={[]} views={["month", "week", "list"]} onViewChange={onViewChange} onDateClick={() => {}} />);
@@ -375,9 +375,6 @@ it("changes the view and returns to today with keys", async () => {
   expect(onViewChange).toHaveBeenLastCalledWith("week");
   await user.keyboard("L");
   expect(onViewChange).toHaveBeenLastCalledWith("list");
-  await user.keyboard("t");
-  expect(screen.getByRole("heading", { level: 2 }))
-    .toHaveTextContent(new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" }).format(new Date()));
 });
 
 it("keeps keys working after the focused day is gone", async () => {
@@ -404,21 +401,27 @@ it("leaves keys to text fields, other menus, and calendars without shortcuts", a
   screen.getByRole("button", { name: "Next" }).focus();
   await user.keyboard("w");
   expect(onViewChange).not.toHaveBeenCalled();
-  expect(screen.getByRole("button", { name: "Today" }).querySelector("kbd")).toBeNull();
 });
 
-it("shows its keys without changing what buttons are called", async () => {
+it("has no keys for today or adding an event", async () => {
   render(<EventCalendar {...june} events={[]} onEventSave={() => {}} />);
   const add = screen.getByRole("button", { name: "Add event" });
-  expect(add).toHaveTextContent(/^Add eventN$/);
-  expect(add).toHaveAttribute("aria-keyshortcuts", "N");
-  expect(screen.getByRole("button", { name: "Today" })).toHaveTextContent(/^TodayT$/);
+  expect(add).toHaveTextContent(/^Add event$/);
+  expect(screen.getByRole("button", { name: "Today" })).toHaveTextContent(/^Today$/);
   add.focus();
-  await userEvent.keyboard("n");
-  expect(await screen.findByRole("dialog", { name: "Add event" })).toBeInTheDocument();
-  await waitFor(() => expect(screen.getByRole("textbox", { name: "Title" })).toHaveFocus());
-  await userEvent.keyboard("wn");
-  expect(screen.getByRole("textbox", { name: "Title" })).toHaveValue("wn");
+  await userEvent.keyboard("nt");
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "June 2026" })).toBeInTheDocument();
+});
+
+it("leaves view keys to the form's fields", async () => {
+  const onViewChange = vi.fn();
+  render(<EventCalendar {...june} events={[]} onEventSave={() => {}} onViewChange={onViewChange} />);
+  await userEvent.click(screen.getByRole("button", { name: "Add event" }));
+  const title = await screen.findByRole("textbox", { name: "Title" });
+  await userEvent.type(title, "wd");
+  expect(title).toHaveValue("wd");
+  expect(onViewChange).not.toHaveBeenCalled();
 });
 
 it("keeps focus when the next month has fewer weeks", async () => {
