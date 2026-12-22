@@ -12,7 +12,10 @@ export const popoverVariants = cva(popupClassName, {
 
 export interface PopoverProps extends Omit<Base.Root.Props, "children">, VariantProps<typeof popoverVariants> {
   children?: React.ReactNode;
-  trigger: React.ReactElement;
+  trigger?: React.ReactElement;
+  /** What the popover sits beside. Defaults to the trigger. */
+  anchor?: Base.Positioner.Props["anchor"];
+  finalFocus?: Base.Popup.Props["finalFocus"];
   side?: Base.Positioner.Props["side"];
   align?: Base.Positioner.Props["align"];
   className?: string;
@@ -21,14 +24,14 @@ export interface PopoverProps extends Omit<Base.Root.Props, "children">, Variant
 }
 
 export const Popover = React.forwardRef<HTMLDivElement, PopoverProps>(function Popover(
-  { trigger, side = "bottom", align, className, spacing, title, description, children, ...props }, ref,
+  { trigger, anchor, finalFocus, side = "bottom", align, className, spacing, title, description, children, ...props }, ref,
 ) {
   return (
     <Base.Root {...props}>
-      <Base.Trigger render={trigger} />
+      {trigger && <Base.Trigger render={trigger} />}
       <Base.Portal>
-        <Base.Positioner side={side} align={align} sideOffset={10} className="z-50">
-          <Base.Popup ref={ref} className={cn(popoverVariants({ spacing }), "relative max-w-xs", className)}>
+        <Base.Positioner anchor={anchor} side={side} align={align} sideOffset={10} className="z-50">
+          <Base.Popup ref={ref} finalFocus={finalFocus} className={cn(popoverVariants({ spacing }), "relative max-w-xs", className)}>
             <Base.Arrow className={overlayArrowClassName}><OverlayArrow /></Base.Arrow>
             {title != null && <Base.Title className="font-medium text-sato-ink-strong">{title}</Base.Title>}
             {description != null && <Base.Description className="text-sato-ink-subtle">{description}</Base.Description>}
