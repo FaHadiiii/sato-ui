@@ -58,33 +58,32 @@ export function MonthView<E extends CalendarEvent>({ context, start, end }: Mont
   }
 
   function renderDay(date: Date, column: number, segments: WeekSegment<E>[]) {
+    const shownDays = ({ columns }: WeekSegment<E>) => Array.from({ length: columns }, (_, index) => day(date, index));
     const hidden = segments.filter((segment) => segment.row >= visibleRows
       && segment.column <= column && column < segment.column + segment.columns).length;
     const rows = Math.min(visibleRows + 1, Math.max(4, ...segments.map(({ row }) => row + 1)));
     const isToday = +date === +today;
-    const dayProps = {
-      "aria-current": isToday ? "date" as const : undefined,
-      className: cn(
-        "inline-flex h-6 min-w-6 items-center justify-center rounded-sato-control px-1 text-xs tabular-nums",
-        !inMonth(date) && "text-sato-ink-subtle",
-        isToday && "bg-sato-accent font-medium text-sato-accent-ink",
-      ),
-      children: formats.day.format(date),
-    };
+    const dayClassName = cn(
+      "inline-flex h-6 min-w-6 cursor-pointer items-center justify-center rounded-sato-control px-1 text-xs font-medium tabular-nums",
+      "outline-none focus-visible:ring-2 focus-visible:ring-sato-focus",
+      !inMonth(date) && "text-sato-ink-subtle",
+      +date === +selected && "ring-1 ring-sato-focus",
+      isToday ? "bg-sato-accent text-sato-accent-ink" : "hover:bg-sato-tint",
+    );
     return (
       <td key={column} role="gridcell"
-        onClick={onDateClick && ((event) => onDayClick(event, date))}
-        className={cn("relative border-t border-sato-hairline p-0 align-top not-first:border-s", onDateClick && "cursor-pointer")}
+        aria-selected={+date === +selected} onClick={(event) => onDayClick(event, date)}
+        className={cn("relative cursor-pointer border-t border-sato-hairline p-0 align-top not-first:border-s", !inMonth(date) && "bg-sato-recessed")}
         style={{ height: `${dateHeight + rows * rowHeight}rem` }}>
-        <div className="flex justify-end p-1">
-          {onDateClick ? (
-            <button type="button" data-calendar-day="" {...dayProps} aria-label={formats.fullDate.format(date)} tabIndex={+activeDay === +date ? 0 : -1}
-              onKeyDown={(event) => onDayKey(event, date)}
-              className={cn(dayProps.className, "cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-sato-focus", !isToday && "hover:bg-sato-tint")} />
-          ) : <span {...dayProps} />}
+        <div className="flex p-1">
+          <button type="button" data-calendar-day="" aria-current={isToday ? "date" : undefined} aria-label={formats.fullDate.format(date)}
+            tabIndex={+activeDay === +date ? 0 : -1} onKeyDown={(event) => onDayKey(event, date)} className={dayClassName}>
+            {formats.day.format(date)}
+          </button>
         </div>
         {segments.map((segment) => segment.column === column && segment.row < visibleRows
-          && <EventChip key={segment.item.key} context={context} segment={segment} offset={dateHeight} />)}
+          && <EventChip key={segment.item.key} context={context} segment={segment} offset={dateHeight}
+            className={shownDays(segment).every((shown) => !inMonth(shown)) ? "opacity-60" : undefined} />)}
         {hidden > 0 && <MoreEvents context={context} date={date} count={hidden} offset={dateHeight} />}
       </td>
     );
@@ -98,7 +97,7 @@ export function MonthView<E extends CalendarEvent>({ context, start, end }: Mont
           {weekdays.map((offset) => {
             const date = day(start, offset);
             return <th key={offset} scope="col" abbr={formats.longWeekday.format(date)}
-              className="border-t border-sato-hairline px-2 py-1.5 text-end text-xs font-normal text-sato-ink-subtle">{formats.shortWeekday.format(date)}</th>;
+              className="border-t border-sato-hairline px-2 py-1.5 text-center not-first:border-s text-xs font-normal text-sato-ink-subtle">{formats.shortWeekday.format(date)}</th>;
           })}
         </tr></thead>
         <tbody>

@@ -45,14 +45,14 @@ export interface CalendarContext<E extends CalendarEvent> {
   renderEvent?: (event: E, context: { view: EventCalendarView }) => React.ReactNode;
 }
 
-export const barTones: Record<CalendarEventTone, string> = {
-  neutral: "bg-sato-tint text-sato-ink-subtle",
-  info: "bg-sato-info-tint text-sato-info",
-  success: "bg-sato-success-tint text-sato-success",
-  warning: "bg-sato-warning-tint text-sato-warning",
-  danger: "bg-sato-danger-tint text-sato-danger",
-  teal: "bg-sato-badge-teal-tint text-sato-badge-teal",
-  purple: "bg-sato-badge-purple-tint text-sato-badge-purple",
+export const chipTones: Record<CalendarEventTone, string> = {
+  neutral: "border-sato-line bg-sato-tint text-sato-ink",
+  info: "border-current/20 bg-sato-info-tint text-sato-info",
+  success: "border-current/20 bg-sato-success-tint text-sato-success",
+  warning: "border-current/20 bg-sato-warning-tint text-sato-warning",
+  danger: "border-current/20 bg-sato-danger-tint text-sato-danger",
+  teal: "border-current/20 bg-sato-badge-teal-tint text-sato-badge-teal",
+  purple: "border-current/20 bg-sato-badge-purple-tint text-sato-badge-purple",
 };
 
 export const dotTones: Record<CalendarEventTone, string> = {
@@ -110,7 +110,7 @@ interface CalendarItemProps {
 function ItemContent({ name, children }: Pick<CalendarItemProps, "name" | "children">) {
   return <>
     <span className="sr-only">{name}</span>
-    <span aria-hidden="true" className="flex size-full min-w-0 items-center">{children}</span>
+    <span aria-hidden="true" className="flex size-full min-w-0 items-center rounded-[inherit]">{children}</span>
   </>;
 }
 
@@ -132,23 +132,25 @@ interface EventChipProps<E extends CalendarEvent> {
   segment: WeekSegment<E>;
   /** Height above the first row of chips, in rem. */
   offset?: number;
+  className?: string;
 }
 
 /** An event over one or more days, placed in the cell of its first visible day. */
-export function EventChip<E extends CalendarEvent>({ context, segment, offset = 0 }: EventChipProps<E>) {
+export function EventChip<E extends CalendarEvent>({ context, segment, offset = 0, className }: EventChipProps<E>) {
   const { item, columns, row, continuesBefore, continuesAfter } = segment;
   const { formats, onEventClick, renderEvent, view } = context;
   const { event, first, last } = item;
-  const tone = event.tone ?? "neutral";
-  const isBar = event.allDay || +first !== +last;
+  const spansDays = event.allDay || +first !== +last;
   const startInset = continuesBefore ? 0 : 0.25;
   const endInset = continuesAfter ? 0 : 0.25;
   return (
     <CalendarItem name={eventName(item, formats)} onClick={onEventClick && (() => onEventClick(event))}
       className={cn(
-        "absolute z-10 overflow-hidden bg-sato-base text-xs text-sato-ink",
+        // Some tints are translucent, so keep the grid lines from showing through.
+        "absolute z-10 overflow-hidden bg-sato-base text-xs",
         !continuesBefore && "rounded-s-sato-sm",
         !continuesAfter && "rounded-e-sato-sm",
+        className,
       )}
       style={{
         top: `${offset + row * rowHeight}rem`,
@@ -156,11 +158,16 @@ export function EventChip<E extends CalendarEvent>({ context, segment, offset = 
         insetInlineStart: `${startInset}rem`,
         width: `calc(${columns * 100}% - ${startInset + endInset}rem)`,
       }}>
-      <span className={cn("flex size-full min-w-0 items-center gap-1 px-1.5", isBar ? cn("font-medium", barTones[tone]) : onEventClick && "hover:bg-sato-tint")}>
+      <span className={cn(
+        "flex size-full min-w-0 items-center gap-1 rounded-[inherit] border px-1.5",
+        chipTones[event.tone ?? "neutral"],
+        continuesBefore && "border-s-0",
+        continuesAfter && "border-e-0",
+        onEventClick && "hover:border-current/50",
+      )}>
         {renderEvent ? renderEvent(event, { view }) : <>
-          {!isBar && <span className={cn("size-1.5 shrink-0 rounded-full", dotTones[tone])} />}
-          {!isBar && <span dir="auto" className="shrink-0 tabular-nums text-sato-ink-subtle">{compactTime(event.start, formats)}</span>}
-          <span dir="auto" className="truncate">{event.title}</span>
+          <span dir="auto" className="truncate font-medium">{event.title}</span>
+          {!spansDays && <span dir="auto" className="ms-auto shrink-0 tabular-nums">{compactTime(event.start, formats)}</span>}
         </>}
       </span>
     </CalendarItem>

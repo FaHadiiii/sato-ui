@@ -111,9 +111,55 @@ it("does not report a day when an event is clicked", async () => {
   expect(onDateClick).not.toHaveBeenCalled();
 });
 
-it("keeps days out of the tab order without a handler", () => {
-  render(<EventCalendar {...june} events={[]} />);
-  expect(screen.queryByRole("button", { name: "Wednesday, June 10, 2026" })).not.toBeInTheDocument();
+it("selects days without a handler", async () => {
+  const onDateChange = vi.fn();
+  render(<EventCalendar {...june} events={[]} onDateChange={onDateChange} />);
+  await userEvent.click(screen.getByRole("button", { name: "Friday, June 12, 2026" }));
+  expect(onDateChange).toHaveBeenCalledExactlyOnceWith(at(12));
+});
+
+it("marks the selected day", async () => {
+  render(<EventCalendar locale="en-US" defaultDate={at(10)} events={[]} />);
+  const selected = () => screen.getAllByRole("gridcell", { selected: true }).map((cell) => cell.textContent);
+  expect(selected()).toEqual(["10"]);
+  await userEvent.click(screen.getByRole("button", { name: "Friday, June 12, 2026" }));
+  expect(selected()).toEqual(["12"]);
+});
+
+it("moves with arrow keys without selecting", async () => {
+  const user = userEvent.setup();
+  const onDateChange = vi.fn();
+  const onDateClick = vi.fn();
+  render(<EventCalendar {...june} events={[]} onDateChange={onDateChange} onDateClick={onDateClick} />);
+  screen.getByRole("button", { name: "Monday, June 1, 2026" }).focus();
+  await user.keyboard("{ArrowRight}");
+  expect(screen.getByRole("button", { name: "Tuesday, June 2, 2026" })).toHaveFocus();
+  expect(onDateChange).not.toHaveBeenCalled();
+  expect(onDateClick).not.toHaveBeenCalled();
+});
+
+it.each([
+  [new Date(2026, 1, 1), 4],
+  [new Date(2026, 5, 1), 5],
+  [new Date(2026, 7, 1), 6],
+])("shows only the weeks a month needs from %s", (date, weeks) => {
+  render(<EventCalendar locale="en-US" defaultDate={date} events={[]} />);
+  expect(screen.getAllByRole("row")).toHaveLength(weeks + 1);
+});
+
+it("fades events outside the month", () => {
+  render(<EventCalendar {...june} events={[
+    { id: "next", title: "Next month", start: new Date(2026, 6, 1, 9) },
+    { id: "both", title: "Both months", start: at(30), end: new Date(2026, 6, 3), allDay: true },
+  ]} />);
+  const item = (title: string) => screen.getByText(title).closest("[data-calendar-item]");
+  expect(item("Next month")).toHaveClass("opacity-60");
+  expect(item("Both months")).not.toHaveClass("opacity-60");
+});
+
+it("colors every event as a chip", () => {
+  render(<EventCalendar {...june} events={[{ ...standup, tone: "teal" }]} />);
+  expect(screen.getByText("Standup").parentElement).toHaveClass("bg-sato-badge-teal-tint", "text-sato-badge-teal", "border");
 });
 
 it("moves between days with the keyboard", async () => {
@@ -365,10 +411,10 @@ it("shortens on-the-hour times in the month grid", () => {
   const events = [standup, { id: "sync", title: "Sync", start: at(11, 9, 30) }];
   const visible = (title: string) => screen.getByText(title).parentElement;
   const { rerender } = render(<EventCalendar {...june} events={events} />);
-  expect(visible("Standup")).toHaveTextContent(/^9 AMStandup$/);
-  expect(visible("Sync")).toHaveTextContent(/^9:30 AMSync$/);
+  expect(visible("Standup")).toHaveTextContent(/^Standup9 AM$/);
+  expect(visible("Sync")).toHaveTextContent(/^Sync9:30 AM$/);
   rerender(<EventCalendar {...june} locale="en-GB" events={events} />);
-  expect(visible("Standup")).toHaveTextContent(/^09:00Standup$/);
+  expect(visible("Standup")).toHaveTextContent(/^Standup09:00$/);
 });
 
 it("moves focus to the day rather than an earlier more button", async () => {
@@ -430,7 +476,8 @@ it("keeps focus on an event when an earlier one is added", () => {
 it("highlights events on hover only when they can be clicked", () => {
   const props = { ...june, events: [standup] };
   const { container, rerender } = render(<EventCalendar {...props} />);
-  expect(container.querySelector("[data-calendar-item] .hover\\:bg-sato-tint")).toBeNull();
+  const chip = () => container.querySelector("[data-calendar-item] [aria-hidden] > span");
+  expect(chip()).not.toHaveClass("hover:border-current/50");
   rerender(<EventCalendar {...props} onEventClick={() => {}} />);
-  expect(container.querySelector("[data-calendar-item] .hover\\:bg-sato-tint")).not.toBeNull();
+  expect(chip()).toHaveClass("hover:border-current/50");
 });
