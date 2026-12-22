@@ -246,3 +246,21 @@ it("reports a clicked event from the list", async () => {
   await userEvent.click(screen.getByRole("button", { name: /^Standup, / }));
   expect(onEventClick).toHaveBeenCalledExactlyOnceWith(standup);
 });
+
+it("shortens on-the-hour times in the month grid", () => {
+  const events = [standup, { id: "sync", title: "Sync", start: at(11, 9, 30) }];
+  const visible = (title: string) => screen.getByText(title).parentElement;
+  const { rerender } = render(<EventCalendar {...june} events={events} />);
+  expect(visible("Standup")).toHaveTextContent(/^9 AMStandup$/);
+  expect(visible("Sync")).toHaveTextContent(/^9:30 AMSync$/);
+  rerender(<EventCalendar {...june} locale="en-GB" events={events} />);
+  expect(visible("Standup")).toHaveTextContent(/^09:00Standup$/);
+});
+
+it("moves focus to the day rather than an earlier more button", async () => {
+  const user = userEvent.setup();
+  render(<EventCalendar {...june} events={calls(5)} onDateClick={() => {}} />);
+  await user.click(screen.getByRole("button", { name: "Thursday, June 18, 2026" }));
+  await user.keyboard("{ArrowRight}");
+  expect(screen.getByRole("button", { name: "Friday, June 19, 2026" })).toHaveFocus();
+});

@@ -136,6 +136,7 @@ function EventCalendarRoot<E extends CalendarEvent>(
   const fullDate = new Intl.DateTimeFormat(locale, { dateStyle: "full" });
   const fullDateTime = new Intl.DateTimeFormat(locale, { dateStyle: "full", timeStyle: "short" });
   const time = new Intl.DateTimeFormat(locale, { timeStyle: "short" });
+  const hour = new Intl.DateTimeFormat(locale, { hour: "numeric" });
   const dayNumber = new Intl.DateTimeFormat(locale, { day: "numeric" });
   const shortWeekday = new Intl.DateTimeFormat(locale, { weekday: "short" });
   const longWeekday = new Intl.DateTimeFormat(locale, { weekday: "long" });
@@ -150,7 +151,7 @@ function EventCalendarRoot<E extends CalendarEvent>(
   React.useLayoutEffect(() => {
     if (!focusAfterChange.current) return;
     focusAfterChange.current = false;
-    grid.current?.querySelector<HTMLButtonElement>('button[tabindex="0"]')?.focus();
+    grid.current?.querySelector<HTMLButtonElement>('[data-calendar-day][tabindex="0"]')?.focus();
   }, [focusedDay, +month]);
 
   function onDayKey(event: React.KeyboardEvent, date: Date) {
@@ -194,6 +195,11 @@ function EventCalendarRoot<E extends CalendarEvent>(
     return `${event.title}, ${when}`;
   }
 
+  // "9 AM" leaves more room for titles in narrow cells. A bare hour is unclear on a 24-hour clock.
+  function compactTime(date: Date) {
+    return hour.resolvedOptions().hour12 && date.getMinutes() === 0 ? hour.format(date) : time.format(date);
+  }
+
   function renderSegment({ item, columns, row, continuesBefore, continuesAfter }: WeekSegment<E>, index: number) {
     const { event, first, last } = item;
     const tone = event.tone ?? "neutral";
@@ -217,8 +223,8 @@ function EventCalendarRoot<E extends CalendarEvent>(
         <span className={cn("flex size-full min-w-0 items-center gap-1 px-1.5", isBar ? cn("font-medium", barTones[tone]) : "hover:bg-sato-tint")}>
           {renderEvent ? renderEvent(event, { view }) : <>
             {!isBar && <span className={cn("size-1.5 shrink-0 rounded-full", dotTones[tone])} />}
-            {!isBar && <span className="shrink-0 tabular-nums text-sato-ink-subtle">{time.format(event.start)}</span>}
-            <span className="truncate">{event.title}</span>
+            {!isBar && <span dir="auto" className="shrink-0 tabular-nums text-sato-ink-subtle">{compactTime(event.start)}</span>}
+            <span dir="auto" className="truncate">{event.title}</span>
           </>}
         </span>
       </CalendarItem>
@@ -240,8 +246,8 @@ function EventCalendarRoot<E extends CalendarEvent>(
   function renderRow(event: E, when = labels.allDay) {
     return renderEvent ? renderEvent(event, { view }) : <>
       <span className={cn("me-2 size-1.5 shrink-0 rounded-full", dotTones[event.tone ?? "neutral"])} />
-      <span className="me-2 shrink-0 tabular-nums text-sato-ink-subtle">{when}</span>
-      <span className="truncate">{event.title}</span>
+      <span dir="auto" className="me-2 shrink-0 tabular-nums text-sato-ink-subtle">{when}</span>
+      <span dir="auto" className="truncate">{event.title}</span>
     </>;
   }
 
@@ -292,7 +298,7 @@ function EventCalendarRoot<E extends CalendarEvent>(
         style={{ height: `${dateHeight + rows * rowHeight}rem` }}>
         <div className="flex justify-end p-1">
           {onDateClick ? (
-            <button type="button" {...dayProps} aria-label={fullDate.format(date)} tabIndex={sameDay(activeDay, date) ? 0 : -1}
+            <button type="button" data-calendar-day="" {...dayProps} aria-label={fullDate.format(date)} tabIndex={sameDay(activeDay, date) ? 0 : -1}
               onKeyDown={(event) => onDayKey(event, date)}
               className={cn(dayProps.className, "cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-sato-focus", !isToday && "hover:bg-sato-tint")} />
           ) : <span {...dayProps} />}
