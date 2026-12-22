@@ -2,9 +2,12 @@ import * as React from "react";
 import { RiArrowLeftSLine, RiArrowRightSLine } from "@remixicon/react";
 import { cn } from "../../lib/cn";
 import { changeMonth, day, monthStart } from "../../lib/date";
+import { FieldContext } from "../../lib/field-context";
 import { Button } from "../button";
 import { ButtonGroup } from "../button-group";
+import type { DatePickerProps } from "../date-picker";
 import { Select } from "../select";
+import { DaySidebar } from "./day-sidebar";
 import { calendarFormats, type CalendarContext } from "./event-item";
 import { eventSpans, type CalendarEvent } from "./layout";
 import { ListView } from "./list-view";
@@ -31,6 +34,8 @@ export interface EventCalendarLabels {
   allDay?: string;
   more?: (count: number) => string;
   empty?: string;
+  /** Labels for the date picker beside the day view. */
+  datePicker?: DatePickerProps["labels"];
 }
 
 export interface EventCalendarProps<E extends CalendarEvent = CalendarEvent>
@@ -56,6 +61,8 @@ export interface EventCalendarProps<E extends CalendarEvent = CalendarEvent>
   locale?: string;
   weekStartsOn?: 0 | 1 | 2 | 3 | 4 | 5 | 6;
   actions?: React.ReactNode;
+  /** Shown below the date picker in day view. */
+  daySidebar?: React.ReactNode;
   labels?: EventCalendarLabels;
 }
 
@@ -71,6 +78,7 @@ const defaultLabels: Required<EventCalendarLabels> = {
   allDay: "All day",
   more: (count) => `+${count} more`,
   empty: "No events this month",
+  datePicker: {},
 };
 
 const allViews: readonly EventCalendarView[] = ["month", "week", "day", "list"];
@@ -97,7 +105,7 @@ function EventCalendarRoot<E extends CalendarEvent>(
   {
     events, date: controlledDate, defaultDate, onDateChange, view: controlledView, defaultView = "month", onViewChange,
     views, onRangeChange, onEventClick, onDateClick, renderEvent, maxEventsPerDay = 3, locale, weekStartsOn = 0,
-    actions, labels: customLabels, className, "aria-label": ariaLabel, "aria-labelledby": labelledBy, ...props
+    actions, daySidebar, labels: customLabels, className, "aria-label": ariaLabel, "aria-labelledby": labelledBy, ...props
   }: EventCalendarProps<E>,
   ref: React.ForwardedRef<HTMLDivElement>,
 ) {
@@ -178,14 +186,21 @@ function EventCalendarRoot<E extends CalendarEvent>(
             </Button>
           </ButtonGroup>
           {offeredViews.length > 1 && (
-            <Select aria-label={labels.view} className="h-7 w-auto text-xs" value={view}
-              options={offeredViews.map((option) => ({ value: option, label: labels[option] }))}
-              onValueChange={(next) => { if (next) showView(next as EventCalendarView); }} />
+            <FieldContext.Provider value={null}>
+              <Select aria-label={labels.view} className="h-7 w-auto text-xs" value={view}
+                options={offeredViews.map((option) => ({ value: option, label: labels[option] }))}
+                onValueChange={(next) => { if (next) showView(next as EventCalendarView); }} />
+            </FieldContext.Provider>
           )}
         </div>
       </div>
       {view === "month" && <MonthView context={context} start={range.start} end={range.end} />}
-      {(view === "week" || view === "day") && <TimeGridView context={context} start={range.start} days={view === "week" ? 7 : 1} />}
+      {(view === "week" || view === "day") && (
+        <div className="flex h-[40rem] border-t border-sato-hairline">
+          <TimeGridView context={context} start={range.start} days={view === "week" ? 7 : 1} />
+          {view === "day" && <DaySidebar context={context} locale={locale} weekStartsOn={weekStartsOn}>{daySidebar}</DaySidebar>}
+        </div>
+      )}
       {view === "list" && <ListView context={context} />}
     </div>
   );

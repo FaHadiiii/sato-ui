@@ -123,7 +123,7 @@ export function TimeGridView<E extends CalendarEvent>({ context, start, days }: 
       tabIndex={onDateClick || onEventClick ? undefined : 0}
       // Keeps focused items clear of the fixed headings.
       style={{ scrollPaddingTop: `${headingHeight}rem`, scrollPaddingInlineStart: "3.5rem" }}
-      className="relative h-[40rem] overflow-auto border-t border-sato-hairline outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sato-focus">
+      className="relative min-w-0 flex-1 overflow-auto outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sato-focus">
       {(days > 1 || allDayRows > 0) && (
         <div className="sticky top-0 z-30 border-b border-sato-line bg-sato-base">
           {days > 1 && <div className="flex">

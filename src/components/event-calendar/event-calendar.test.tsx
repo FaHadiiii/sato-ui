@@ -2,6 +2,7 @@ import * as React from "react";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
+import { Field } from "../field";
 import { EventCalendar } from "./index";
 
 const at = (date: number, hour = 0, minute = 0) => new Date(2026, 5, date, hour, minute);
@@ -295,12 +296,11 @@ it.each([
 });
 
 it("announces moves within a month", async () => {
-  const { container } = render(<EventCalendar {...june} events={[]} defaultView="day" />);
-  const status = container.querySelectorAll('[aria-live="polite"]');
-  expect(status).toHaveLength(1);
-  expect(status[0]).toHaveTextContent("June 1, 2026Monday");
+  render(<EventCalendar {...june} events={[]} defaultView="day" />);
+  const status = screen.getByRole("heading", { level: 2 }).closest('[aria-live="polite"]');
+  expect(status).toHaveTextContent("June 1, 2026Monday");
   await userEvent.click(screen.getByRole("button", { name: "Next" }));
-  expect(status[0]).toHaveTextContent("June 2, 2026Tuesday");
+  expect(status).toHaveTextContent("June 2, 2026Tuesday");
 });
 
 it("reports the visible range", () => {
@@ -675,4 +675,48 @@ it("handles the day clocks jump forward", async () => {
     if (timeZone === undefined) delete process.env.TZ;
     else process.env.TZ = timeZone;
   }
+});
+
+const picker = () => within(screen.getByRole("grid", { name: "Day" }));
+
+it("picks a day from the sidebar", async () => {
+  const onDateChange = vi.fn();
+  render(<EventCalendar {...week} defaultView="day" events={[]} onDateChange={onDateChange} />);
+  await userEvent.click(picker().getByRole("button", { name: "Thursday, June 18, 2026" }));
+  expect(onDateChange).toHaveBeenCalledExactlyOnceWith(at(18));
+  expect(screen.getByRole("heading", { name: "June 18, 2026" })).toBeInTheDocument();
+});
+
+it("keeps the picker on the selected month", async () => {
+  const user = userEvent.setup();
+  const onDateChange = vi.fn();
+  render(<EventCalendar locale="en-US" defaultDate={at(30)} defaultView="day" events={[]} onDateChange={onDateChange} />);
+  const month = () => screen.getByRole("combobox", { name: "Month" });
+  await user.click(screen.getByRole("button", { name: "Next" }));
+  expect(month()).toHaveTextContent("Jul");
+  onDateChange.mockClear();
+  await user.click(screen.getByRole("button", { name: "Next month" }));
+  expect(month()).toHaveTextContent("Aug");
+  expect(onDateChange).not.toHaveBeenCalled();
+});
+
+it("shows app content in the sidebar", () => {
+  const props = { locale: "en-US", events: [], date: at(10), daySidebar: "Event details" };
+  const { rerender } = render(<EventCalendar {...props} view="day" />);
+  expect(screen.getByText("Event details")).toBeInTheDocument();
+  rerender(<EventCalendar {...props} view="week" />);
+  expect(screen.queryByText("Event details")).not.toBeInTheDocument();
+});
+
+it("translates the picker", () => {
+  render(<EventCalendar {...week} defaultView="day" events={[]} labels={{ day: "Hari", datePicker: { nextMonth: "Bulan depan" } }} />);
+  expect(screen.getByRole("button", { name: "Bulan depan" })).toBeInTheDocument();
+  expect(screen.getByRole("grid", { name: "Hari" })).toBeInTheDocument();
+});
+
+it("ignores a surrounding field", () => {
+  const { container } = render(<Field label="When"><EventCalendar {...week} defaultView="day" events={[]} /></Field>);
+  const id = screen.getByText("When").getAttribute("for");
+  expect(id).toBeTruthy();
+  expect(container.querySelector(`[id="${id}"]`)).toBeNull();
 });
